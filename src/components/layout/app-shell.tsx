@@ -24,7 +24,7 @@ export function AppShell({ children, username, theme, mode }: AppShellProps) {
       >
         Skip to content
       </a>
-      <header className="border-b border-border">
+      <header className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur-md supports-[backdrop-filter]:bg-background/70">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 px-4 py-4 sm:px-6">
           <div className="flex items-center justify-between gap-4">
             <Link
