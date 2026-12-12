@@ -1,14 +1,73 @@
 import type { Metadata } from 'next';
-import { ModulePlaceholder } from '@/components/layout/module-placeholder';
+import { ModeSwitcher } from '@/components/layout/mode-switcher';
+import { PageHeader } from '@/components/layout/page-header';
+import { ThemeToggle } from '@/components/layout/theme-toggle';
+import { Button } from '@/components/ui/button';
+import { logoutAction } from '@/features/auth/actions';
+import { SetupStatusPanel } from '@/features/setup/components/SetupStatusPanel';
+import { TimezoneForm } from '@/features/settings/components/TimezoneForm';
+import { requireUser } from '@/lib/auth/session';
+import { getSetupStatus } from '@/lib/config/env';
+import { getDatabaseStatus } from '@/lib/database/mongodb';
+import { getDisplayPreferences } from '@/lib/preferences/display';
 
-export const metadata: Metadata = { title: 'Settings' };
+export const metadata: Metadata = {
+  title: 'Settings',
+};
 
-export default function SettingsPage() {
+export default async function SettingsPage() {
+  const user = await requireUser();
+  const { theme, mode } = await getDisplayPreferences();
+  const database = await getDatabaseStatus();
+  const { authSecretConfigured, storageDriver } = getSetupStatus();
+
   return (
-    <ModulePlaceholder
-      title="Settings"
-      description="Timezone, mode and account preferences."
-      milestone="Arrives in Milestone 7."
-    />
+    <div className="flex flex-col gap-12">
+      <PageHeader title="Settings" description="Display, time zone, account and setup." />
+
+      <section aria-labelledby="display-heading" className="flex flex-col gap-4">
+        <h2 id="display-heading" className="text-xl font-medium">
+          Display
+        </h2>
+        <div className="flex flex-col gap-5 rounded-lg border border-border bg-surface p-5">
+          <div className="flex flex-col gap-2">
+            <p className="text-sm font-medium">Theme</p>
+            <ThemeToggle theme={theme} />
+          </div>
+          <div className="flex flex-col gap-2">
+            <p className="text-sm font-medium">Mode</p>
+            <ModeSwitcher mode={mode} />
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="timezone-heading" className="flex flex-col gap-4">
+        <h2 id="timezone-heading" className="text-xl font-medium">
+          Time zone
+        </h2>
+        <TimezoneForm timezone={user.timezone} />
+      </section>
+
+      <section aria-labelledby="account-heading" className="flex flex-col gap-4">
+        <h2 id="account-heading" className="text-xl font-medium">
+          Account
+        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-surface p-5">
+          <p className="text-sm text-muted-foreground">Signed in as {user.username}.</p>
+          <form action={logoutAction}>
+            <Button type="submit" variant="secondary">
+              Sign out
+            </Button>
+          </form>
+        </div>
+      </section>
+
+      <section aria-labelledby="setup-heading" className="flex flex-col gap-4">
+        <h2 id="setup-heading" className="text-xl font-medium">
+          Setup status
+        </h2>
+        <SetupStatusPanel database={database} authSecretConfigured={authSecretConfigured} storageDriver={storageDriver} />
+      </section>
+    </div>
   );
 }

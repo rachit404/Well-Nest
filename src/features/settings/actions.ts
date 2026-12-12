@@ -1,0 +1,43 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { cookies } from 'next/headers';
+import { updateTimezone } from '@/features/auth/services/auth.service';
+import { requireUser } from '@/lib/auth/session';
+import { runAction, type ActionResult } from '@/lib/actions/run-action';
+import {
+  APP_MODES,
+  MODE_COOKIE,
+  PREFERENCE_COOKIE_MAX_AGE_SECONDS,
+  THEME_COOKIE,
+  THEMES,
+  type AppMode,
+  type Theme,
+} from '@/lib/config/preferences';
+
+async function setPreferenceCookie(name: string, value: string): Promise<void> {
+  (await cookies()).set(name, value, {
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: PREFERENCE_COOKIE_MAX_AGE_SECONDS,
+  });
+  revalidatePath('/', 'layout');
+}
+
+export async function setThemeAction(theme: Theme): Promise<void> {
+  if (!THEMES.includes(theme)) return;
+  await setPreferenceCookie(THEME_COOKIE, theme);
+}
+
+export async function setModeAction(mode: AppMode): Promise<void> {
+  if (!APP_MODES.includes(mode)) return;
+  await setPreferenceCookie(MODE_COOKIE, mode);
+}
+
+export async function updateTimezoneAction(timezone: string): Promise<ActionResult> {
+  const user = await requireUser();
+  const result = await runAction(async () => updateTimezone(user.id, timezone));
+  if (result.ok) revalidatePath('/', 'layout');
+  return result;
+}
