@@ -23,7 +23,7 @@ UI (app/, features/*/components)
 src/
   app/                 routes, layouts, global styles
   components/ui        generic primitives (no business logic)
-  components/layout    application shell (later milestone)
+  components/layout    application shell, navigation, page header
   features/<feature>/  components, services, repositories, schemas, types
   lib/config           env validation and public settings
   lib/database         MongoDB connection and status
@@ -35,8 +35,8 @@ docs/                  project documentation
 
 | Milestone | Scope | Status |
 | --- | --- | --- |
-| 1. Foundation | Scaffold, env validation, MongoDB connection and setup state, docs | In progress |
-| 2. Design system and shell | Tokens, themes, AppShell, navigation, core components | Planned |
+| 1. Foundation | Scaffold, env validation, MongoDB connection and setup state, docs | Done |
+| 2. Design system and shell | Tokens, themes, AppShell, navigation, core components | Done |
 | 3. Authentication | Signup, login, logout, sessions, rate limiting | Planned |
 | 4. Finance | Accounts, transactions, transfers, savings, CSV import | Planned |
 | 5. Tasks | Card and list views, status rules, detail modal | Planned |
