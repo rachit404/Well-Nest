@@ -26,6 +26,7 @@
   "dependencies": {
     "@hookform/resolvers": "^5.9.2",
     "bcryptjs": "^3.0.3",
+    "lucide-react": "^1.91.0",
     "mongoose": "^9.13.4",
     "next": "^16.5.1",
     "react": "^19.3.1",

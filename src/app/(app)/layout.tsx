@@ -6,11 +6,11 @@ import { isPlaceholderModeActive } from '@/lib/placeholder/store';
 import { getDisplayPreferences } from '@/lib/preferences/display';
 
 export default async function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
-  const user = await requireUser();
-  const { theme, mode } = await getDisplayPreferences();
+  await requireUser();
+  const { mode } = await getDisplayPreferences();
 
   return (
-    <AppShell username={user.username} theme={theme} mode={mode}>
+    <AppShell mode={mode}>
       {isPlaceholderModeActive() ? <PlaceholderBanner /> : null}
       {children}
     </AppShell>

@@ -1,7 +1,15 @@
-export const APP_NAVIGATION = [
-  { href: '/', label: 'Dashboard' },
-  { href: '/finances', label: 'Finances' },
-  { href: '/tasks', label: 'Tasks' },
-  { href: '/wardrobe', label: 'Wardrobe' },
-  { href: '/settings', label: 'Settings' },
-] as const;
+import { LayoutDashboard, ListChecks, Settings, Shirt, Wallet, type LucideIcon } from 'lucide-react';
+
+export type AppNavItem = {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+};
+
+export const APP_NAVIGATION: readonly AppNavItem[] = [
+  { href: '/', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/finances', label: 'Finances', icon: Wallet },
+  { href: '/tasks', label: 'Tasks', icon: ListChecks },
+  { href: '/wardrobe', label: 'Wardrobe', icon: Shirt },
+  { href: '/settings', label: 'Settings', icon: Settings },
+];

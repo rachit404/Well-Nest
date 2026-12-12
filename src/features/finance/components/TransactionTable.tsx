@@ -1,3 +1,4 @@
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight } from 'lucide-react';
 import { EmptyState } from '@/components/ui/empty-state';
 import { TransactionRowActions } from '@/features/finance/components/TransactionRowActions';
 import {
@@ -19,6 +20,12 @@ type TransactionTableProps = {
 
 const AMOUNT_PREFIX = { income: '+', expense: '-', transfer: '' } as const;
 
+const TYPE_STYLES = {
+  income: { icon: ArrowDownLeft, amount: 'text-success', tile: 'bg-success-soft text-success' },
+  expense: { icon: ArrowUpRight, amount: 'text-danger', tile: 'bg-danger-soft text-danger' },
+  transfer: { icon: ArrowLeftRight, amount: 'text-info', tile: 'bg-info-soft text-info' },
+} as const;
+
 export function TransactionTable({ transactions, accounts, today }: TransactionTableProps) {
   if (transactions.length === 0) {
     return (
@@ -32,7 +39,7 @@ export function TransactionTable({ transactions, accounts, today }: TransactionT
   const accountNames = new Map(accounts.map((account) => [account.id, account.name]));
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
+    <div className="overflow-x-auto rounded-xl border border-border bg-surface">
       <table className="w-full min-w-[40rem] text-left text-sm">
         <caption className="sr-only">Transactions for the selected month</caption>
         <thead className="border-b border-border text-muted-foreground">
@@ -57,6 +64,8 @@ export function TransactionTable({ transactions, accounts, today }: TransactionT
         <tbody className="divide-y divide-border">
           {transactions.map((transaction) => {
             const isTransfer = transaction.type === 'transfer';
+            const style = TYPE_STYLES[transaction.type];
+            const TypeIcon = style.icon;
             const accountLabel = isTransfer
               ? `${accountNames.get(transaction.accountId) ?? 'Unknown'} to ${
                   accountNames.get(transaction.destinationAccountId ?? '') ?? 'Unknown'
@@ -64,24 +73,29 @@ export function TransactionTable({ transactions, accounts, today }: TransactionT
               : (accountNames.get(transaction.accountId) ?? 'Unknown');
 
             return (
-              <tr key={transaction.id} className="align-top">
+              <tr key={transaction.id} className="align-top transition-colors hover:bg-muted/60">
                 <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">
                   {formatIsoDate(transaction.occurredOn)}
                 </td>
                 <td className="px-4 py-3">
-                  <p className="font-medium">{transaction.description || transaction.category}</p>
-                  <p className="text-muted-foreground">
-                    {TRANSACTION_TYPE_LABELS[transaction.type]} · {transaction.category} ·{' '}
-                    {PAYMENT_METHOD_LABELS[transaction.paymentMethod]}
-                  </p>
+                  <div className="flex items-start gap-3">
+                    <span
+                      aria-hidden="true"
+                      className={cx('mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg', style.tile)}
+                    >
+                      <TypeIcon className="size-4" />
+                    </span>
+                    <div className="flex flex-col">
+                      <p className="font-medium">{transaction.description || transaction.category}</p>
+                      <p className="text-muted-foreground">
+                        {TRANSACTION_TYPE_LABELS[transaction.type]} · {transaction.category} ·{' '}
+                        {PAYMENT_METHOD_LABELS[transaction.paymentMethod]}
+                      </p>
+                    </div>
+                  </div>
                 </td>
                 <td className="px-4 py-3 text-muted-foreground">{accountLabel}</td>
-                <td
-                  className={cx(
-                    'px-4 py-3 text-right font-medium whitespace-nowrap tabular-nums',
-                    transaction.type === 'income' && 'text-success',
-                  )}
-                >
+                <td className={cx('px-4 py-3 text-right font-medium whitespace-nowrap tabular-nums', style.amount)}>
                   {AMOUNT_PREFIX[transaction.type]}
                   {formatPaise(transaction.amountPaise)}
                 </td>

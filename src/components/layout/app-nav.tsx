@@ -13,10 +13,11 @@ export function AppNav() {
   const pathname = usePathname();
 
   return (
-    <nav aria-label="Primary" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+    <nav aria-label="Primary" className="-mx-1 overflow-x-auto px-1">
       <ul className="flex gap-1">
         {APP_NAVIGATION.map((item) => {
           const isCurrent = isCurrentPath(pathname, item.href);
+          const Icon = item.icon;
 
           return (
             <li key={item.href}>
@@ -24,11 +25,12 @@ export function AppNav() {
                 href={item.href}
                 aria-current={isCurrent ? 'page' : undefined}
                 className={cx(
-                  'block whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors',
+                  'flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-medium whitespace-nowrap transition-colors duration-200',
                   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-                  isCurrent ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground',
+                  isCurrent ? 'bg-accent-soft text-accent' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                 )}
               >
+                <Icon aria-hidden="true" className="size-4 shrink-0" />
                 {item.label}
               </Link>
             </li>

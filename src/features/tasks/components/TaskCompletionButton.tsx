@@ -1,5 +1,6 @@
 'use client';
 
+import { CircleCheck, RotateCcw } from 'lucide-react';
 import { useState, useTransition } from 'react';
 import { Button } from '@/components/ui/button';
 import { setTaskStatusAction } from '@/features/tasks/actions';
@@ -33,6 +34,7 @@ export function TaskCompletionButton({ taskId, taskName, isCompleted }: TaskComp
         disabled={isPending}
         aria-label={`${isCompleted ? 'Reopen' : 'Mark complete'}: ${taskName}`}
       >
+        {isCompleted ? <RotateCcw aria-hidden="true" className="size-4" /> : <CircleCheck aria-hidden="true" className="size-4" />}
         {isPending ? 'Saving...' : isCompleted ? 'Reopen' : 'Mark complete'}
       </Button>
       {serverError ? (
