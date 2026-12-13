@@ -67,6 +67,19 @@ export async function createOutfitAction(formData: FormData): Promise<ActionResu
   return runWardrobeAction((userId) => wardrobeService.createOutfit(userId, input));
 }
 
+export async function updateOutfitAction(outfitId: string, formData: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  const itemIds = formData.getAll('itemIds').filter((value): value is string => typeof value === 'string');
+  const input = {
+    name: String(formData.get('name') ?? ''),
+    itemIds,
+    occasion: String(formData.get('occasion') ?? ''),
+  };
+  const result = await runAction(async () => wardrobeService.updateOutfit(user.id, outfitId, input));
+  if (result.ok) revalidatePath('/', 'layout');
+  return result;
+}
+
 export async function toggleOutfitFavouriteAction(outfitId: string): Promise<ActionResult> {
   return runWardrobeAction((userId) => wardrobeService.toggleOutfitFavourite(userId, outfitId));
 }

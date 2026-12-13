@@ -1,7 +1,7 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
-import type { ItemFilter } from '@/features/wardrobe/lib/filters';
+import type { ItemFilter, OutfitFilter } from '@/features/wardrobe/lib/filters';
 import { itemInputSchema, outfitInputSchema } from '@/features/wardrobe/schemas/wardrobe.schema';
 import type { ClothingItemRecord, OutfitRecord } from '@/features/wardrobe/types/wardrobe.types';
 import { DomainError } from '@/lib/errors/domain-error';
@@ -33,14 +33,38 @@ function findOwnedOutfit(userId: string, outfitId: string): OutfitRecord {
 }
 
 export function listItems(userId: string, filter: ItemFilter): ClothingItemRecord[] {
-  return getPlaceholderStore()
-    .clothingItems.filter((item) => item.userId === userId && (filter === 'all' || item.category === filter))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const query = filter.query.toLocaleLowerCase();
+  const colour = filter.colour.toLocaleLowerCase();
+  const items = getPlaceholderStore().clothingItems.filter((item) =>
+    item.userId === userId &&
+    (filter.category === 'all' || item.category === filter.category) &&
+    (!query || [item.name, item.brand, item.colour, item.size].some((value) => value.toLocaleLowerCase().includes(query))) &&
+    (!colour || item.colour.toLocaleLowerCase().includes(colour)) &&
+    (filter.occasion === 'all' || item.occasion === filter.occasion) &&
+    (filter.season === 'all' || item.season === filter.season),
+  );
+  return items.sort((a, b) => {
+    if (filter.sort === 'name-desc') return b.name.localeCompare(a.name);
+    if (filter.sort === 'category') return a.category.localeCompare(b.category) || a.name.localeCompare(b.name);
+    return a.name.localeCompare(b.name);
+  });
 }
 
-export function listOutfits(userId: string): OutfitRecord[] {
-  return getPlaceholderStore()
-    .outfits.filter((outfit) => outfit.userId === userId)
+export function listOutfits(userId: string, filter: OutfitFilter = { query: '', occasion: 'all' }): OutfitRecord[] {
+  const query = filter.query.toLocaleLowerCase();
+  const store = getPlaceholderStore();
+  return store
+    .outfits.filter((outfit) =>
+      outfit.userId === userId &&
+      (!query ||
+        outfit.name.toLocaleLowerCase().includes(query) ||
+        outfit.itemIds.some((itemId) =>
+          store.clothingItems.some(
+            (item) => item.userId === userId && item.id === itemId && item.name.toLocaleLowerCase().includes(query),
+          ),
+        )) &&
+      (filter.occasion === 'all' || outfit.occasion === filter.occasion),
+    )
     .sort((a, b) => Number(b.favourite) - Number(a.favourite) || b.createdAt.getTime() - a.createdAt.getTime());
 }
 
@@ -127,6 +151,25 @@ export function createOutfit(userId: string, input: unknown): void {
     favourite: false,
     createdAt: now,
     updatedAt: now,
+  });
+}
+
+export function updateOutfit(userId: string, outfitId: string, input: unknown): void {
+  const outfit = findOwnedOutfit(userId, outfitId);
+  const data = validate(outfitInputSchema, input);
+  const itemIds = [...new Set(data.itemIds)];
+  const ownedItemIds = new Set(
+    getPlaceholderStore().clothingItems
+      .filter((item) => item.userId === userId)
+      .map((item) => item.id),
+  );
+  if (!itemIds.every((id) => ownedItemIds.has(id))) throw new DomainError('Some of those items were not found.');
+
+  Object.assign(outfit, {
+    name: data.name,
+    itemIds,
+    occasion: data.occasion === '' ? null : data.occasion,
+    updatedAt: new Date(),
   });
 }
 

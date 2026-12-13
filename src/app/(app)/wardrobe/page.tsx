@@ -7,8 +7,9 @@ import { ItemDialog } from '@/features/wardrobe/components/ItemDialog';
 import { ItemFilters } from '@/features/wardrobe/components/ItemFilters';
 import { OutfitCard } from '@/features/wardrobe/components/OutfitCard';
 import { OutfitForm } from '@/features/wardrobe/components/OutfitForm';
-import { parseItemFilter } from '@/features/wardrobe/lib/filters';
+import { EMPTY_ITEM_FILTER, parseItemFilter, parseOutfitFilter } from '@/features/wardrobe/lib/filters';
 import { listItems, listOutfits } from '@/features/wardrobe/services/wardrobe.service';
+import { getDisplayPreferences } from '@/lib/preferences/display';
 
 export const metadata: Metadata = {
   title: 'Wardrobe',
@@ -20,11 +21,14 @@ type WardrobePageProps = {
 
 export default async function WardrobePage({ searchParams }: WardrobePageProps) {
   const user = await requireUser();
-  const filter = parseItemFilter(await searchParams);
+  const params = await searchParams;
+  const { mode } = await getDisplayPreferences();
+  const filter = parseItemFilter(params);
+  const outfitFilter = parseOutfitFilter(params);
 
   const items = listItems(user.id, filter);
-  const allItems = listItems(user.id, 'all');
-  const outfits = listOutfits(user.id);
+  const allItems = listItems(user.id, EMPTY_ITEM_FILTER);
+  const outfits = listOutfits(user.id, outfitFilter);
   const itemNameById = new Map(allItems.map((item) => [item.id, item.name]));
 
   return (
@@ -39,7 +43,7 @@ export default async function WardrobePage({ searchParams }: WardrobePageProps) 
         <h2 id="items-heading" className="text-xl font-medium">
           Items
         </h2>
-        <ItemFilters filter={filter} />
+        <ItemFilters filter={filter} outfitFilter={outfitFilter} advanced={mode === 'advanced'} />
         {items.length === 0 ? (
           <EmptyState title="No items here" description="Add an item, or change the category filter." />
         ) : (
@@ -72,6 +76,7 @@ export default async function WardrobePage({ searchParams }: WardrobePageProps) 
                 key={outfit.id}
                 outfit={outfit}
                 itemNames={outfit.itemIds.map((id) => itemNameById.get(id)).filter((name): name is string => Boolean(name))}
+                items={allItems.map((item) => ({ id: item.id, name: item.name }))}
               />
             ))}
           </ul>

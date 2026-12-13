@@ -6,13 +6,17 @@ import { Button } from '@/components/ui/button';
 import { CheckboxField, SelectInput, TextInput } from '@/components/ui/form-controls';
 import { FormField } from '@/components/ui/form-field';
 import { createOutfitAction } from '@/features/wardrobe/actions';
+import { updateOutfitAction } from '@/features/wardrobe/actions';
 import { OCCASIONS, OCCASION_LABELS } from '@/features/wardrobe/types/wardrobe.types';
+import type { OutfitRecord } from '@/features/wardrobe/types/wardrobe.types';
 
 type OutfitFormProps = {
   items: { id: string; name: string }[];
+  outfit?: OutfitRecord;
+  onClose?: () => void;
 };
 
-export function OutfitForm({ items }: OutfitFormProps) {
+export function OutfitForm({ items, outfit, onClose }: OutfitFormProps) {
   const [serverError, setServerError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -22,9 +26,12 @@ export function OutfitForm({ items }: OutfitFormProps) {
     const formData = new FormData(form);
     setServerError(null);
     startTransition(async () => {
-      const result = await createOutfitAction(formData);
+      const result = outfit
+        ? await updateOutfitAction(outfit.id, formData)
+        : await createOutfitAction(formData);
       if (result.ok) {
-        form.reset();
+        if (outfit) onClose?.();
+        else form.reset();
       } else {
         setServerError(result.error);
       }
@@ -37,11 +44,11 @@ export function OutfitForm({ items }: OutfitFormProps) {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <FormField id="outfit-name" label="Outfit name">
-          <TextInput id="outfit-name" name="name" placeholder="Client meeting" required />
+          <TextInput id="outfit-name" name="name" defaultValue={outfit?.name ?? ''} placeholder="Client meeting" required />
         </FormField>
 
         <FormField id="outfit-occasion" label="Occasion">
-          <SelectInput id="outfit-occasion" name="occasion" defaultValue="">
+          <SelectInput id="outfit-occasion" name="occasion" defaultValue={outfit?.occasion ?? ''}>
             <option value="">Any occasion</option>
             {OCCASIONS.map((occasion) => (
               <option key={occasion} value={occasion}>
@@ -56,14 +63,20 @@ export function OutfitForm({ items }: OutfitFormProps) {
         <legend className="mb-1 text-sm font-medium">Items</legend>
         <div className="grid gap-2 sm:grid-cols-2">
           {items.map((item) => (
-            <CheckboxField key={item.id} name="itemIds" value={item.id} label={item.name} />
+            <CheckboxField
+              key={item.id}
+              name="itemIds"
+              value={item.id}
+              label={item.name}
+              defaultChecked={outfit?.itemIds.includes(item.id) ?? false}
+            />
           ))}
         </div>
       </fieldset>
 
       <div className="flex justify-end">
         <Button type="submit" variant="primary" disabled={isPending || items.length === 0}>
-          {isPending ? 'Saving...' : 'Save outfit'}
+          {isPending ? 'Saving...' : outfit ? 'Save changes' : 'Save outfit'}
         </Button>
       </div>
     </form>

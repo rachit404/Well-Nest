@@ -1,5 +1,6 @@
 import { CalendarDays, ImageOff, Shirt, Store } from 'lucide-react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { DeleteRecordButton } from '@/components/records/delete-record-button';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { deleteItemAction } from '@/features/wardrobe/actions';
@@ -22,14 +23,22 @@ export function ItemCard({ item }: ItemCardProps) {
     <li className="group flex flex-col overflow-hidden rounded-xl border border-border bg-surface transition-[border-color,box-shadow] duration-200 hover:border-violet/50 hover:shadow-md">
       <div className="relative aspect-square bg-muted">
         {item.photoKey ? (
-          <Image
-            src={`/api/wardrobe/photos/${item.photoKey}`}
-            alt={`Photo of ${item.name}`}
-            fill
-            unoptimized
-            sizes="(min-width: 1280px) 22vw, (min-width: 640px) 45vw, 100vw"
-            className="object-cover transition-transform duration-500 motion-safe:group-hover:scale-[1.03]"
-          />
+          <Link
+            href={`/api/wardrobe/photos/${item.photoKey}`}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={`Open full-size photo of ${item.name}`}
+            className="absolute inset-0 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
+          >
+            <Image
+              src={`/api/wardrobe/photos/${item.photoKey}`}
+              alt={`Photo of ${item.name}`}
+              fill
+              unoptimized
+              sizes="(min-width: 1280px) 22vw, (min-width: 640px) 45vw, 100vw"
+              className="object-cover transition-transform duration-500 motion-safe:group-hover:scale-[1.03]"
+            />
+          </Link>
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
             <ImageOff aria-hidden="true" className="size-6" />
