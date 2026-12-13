@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
 import { DomainError } from '@/lib/errors/domain-error';
 import { getPlaceholderStore } from '@/lib/placeholder/store';
-import type { TaskFilter } from '@/features/tasks/lib/filters';
+import type { TaskFilters } from '@/features/tasks/lib/filters';
 import { taskInputSchema } from '@/features/tasks/schemas/task.schema';
 import {
   MANUAL_TASK_STATUSES,
@@ -69,18 +69,36 @@ function applyManualStatus(task: TaskRecord, status: ManualTaskStatus, now: Date
   task.updatedAt = now;
 }
 
-export function listTasks(userId: string, filter: TaskFilter, today: string): TaskRecord[] {
+export function listTasks(userId: string, filters: TaskFilters, today: string): TaskRecord[] {
   syncDeadlineStatuses(userId, today);
 
   const statusMatches = (task: TaskRecord): boolean => {
+    const filter = filters.status;
     if (filter === 'all') return true;
     if (filter === 'open') return OPEN_STATUSES.includes(task.status);
     return task.status === filter;
   };
+  const query = filters.query.toLocaleLowerCase();
+  const deadlineMatches = (task: TaskRecord): boolean => {
+    if (filters.deadline === 'all') return true;
+    if (filters.deadline === 'none') return task.deadline === null;
+    if (!task.deadline) return false;
+    if (filters.deadline === 'overdue') return task.deadline < today && task.status !== 'completed';
+    if (filters.deadline === 'today') return task.deadline === today && task.status !== 'completed';
+    return task.deadline > today && task.status !== 'completed';
+  };
 
   return getPlaceholderStore()
-    .tasks.filter((task) => task.userId === userId && statusMatches(task))
+    .tasks.filter((task) => task.userId === userId && statusMatches(task) && deadlineMatches(task))
+    .filter((task) => !query || [task.name, task.summary, task.description, task.notes].some((value) => value.toLocaleLowerCase().includes(query)))
     .sort((a, b) => {
+      if (filters.sort === 'name-asc') return a.name.localeCompare(b.name);
+      if (filters.sort === 'deadline-desc') {
+        if (a.deadline === b.deadline) return b.createdAt.getTime() - a.createdAt.getTime();
+        if (a.deadline === null) return -1;
+        if (b.deadline === null) return 1;
+        return b.deadline.localeCompare(a.deadline);
+      }
       if (a.deadline === b.deadline) return b.createdAt.getTime() - a.createdAt.getTime();
       if (a.deadline === null) return 1;
       if (b.deadline === null) return -1;
@@ -146,6 +164,16 @@ export function setTaskStatus(userId: string, taskId: string, status: unknown, t
   const task = findOwnedTask(userId, taskId);
 
   applyManualStatus(task, status, new Date());
+  syncDeadlineStatuses(userId, today);
+}
+
+export function completeTasks(userId: string, taskIds: string[], today: string): void {
+  if (taskIds.length === 0 || taskIds.length > 100) throw new DomainError('Select between 1 and 100 tasks.');
+  const uniqueIds = [...new Set(taskIds)];
+  if (uniqueIds.length !== taskIds.length) throw new DomainError('The selected tasks contain duplicates.');
+  const tasks = uniqueIds.map((taskId) => findOwnedTask(userId, taskId));
+  const now = new Date();
+  tasks.forEach((task) => applyManualStatus(task, 'completed', now));
   syncDeadlineStatuses(userId, today);
 }
 

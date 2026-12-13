@@ -29,3 +29,7 @@ export async function setTaskStatusAction(taskId: string, status: string): Promi
 export async function deleteTaskAction(taskId: string): Promise<ActionResult> {
   return runTaskAction((userId) => taskService.deleteTask(userId, taskId));
 }
+
+export async function completeSelectedTasksAction(taskIds: string[]): Promise<ActionResult> {
+  return runTaskAction((userId, today) => taskService.completeTasks(userId, taskIds, today));
+}

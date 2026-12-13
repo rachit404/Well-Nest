@@ -5,7 +5,7 @@ import { deleteTaskAction } from '@/features/tasks/actions';
 import { TaskCompletionButton } from '@/features/tasks/components/TaskCompletionButton';
 import { TaskDialog } from '@/features/tasks/components/TaskDialog';
 import { TASK_STATUS_LABELS, type TaskRecord, type TaskStatus } from '@/features/tasks/types/task.types';
-import { formatIsoDate } from '@/lib/time/zoned-date';
+import { formatDateTime, formatIsoDate } from '@/lib/time/zoned-date';
 import { cx } from '@/lib/utils/cx';
 
 const STATUS_TONES: Record<TaskStatus, StatusTone> = {
@@ -29,9 +29,10 @@ const STATUS_ICONS: Record<TaskStatus, LucideIcon> = {
 type TaskCardProps = {
   task: TaskRecord;
   today: string;
+  timezone: string;
 };
 
-export function TaskCard({ task, today }: TaskCardProps) {
+export function TaskCard({ task, today, timezone }: TaskCardProps) {
   const isCompleted = task.status === 'completed';
   const isOverdue = task.deadline !== null && task.deadline < today && !isCompleted;
 
@@ -67,9 +68,12 @@ export function TaskCard({ task, today }: TaskCardProps) {
         </div>
       ) : null}
 
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+        <p className="text-xs text-muted-foreground">Added {formatDateTime(task.createdAt, timezone)}</p>
+        <div className="flex justify-end gap-2">
         <TaskDialog task={task} triggerLabel="Edit" triggerVariant="ghost" />
         <DeleteRecordButton id={task.id} recordLabel={task.name} deleteAction={deleteTaskAction} />
+        </div>
       </div>
     </li>
   );
