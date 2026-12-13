@@ -1,6 +1,11 @@
 import 'server-only';
 import type { SessionRecord, UserRecord } from '@/features/auth/types/auth.types';
-import type { AccountRecord, GoalRecord, TransactionRecord } from '@/features/finance/types/finance.types';
+import type {
+  AccountRecord,
+  GoalRecord,
+  TransactionImportRecord,
+  TransactionRecord,
+} from '@/features/finance/types/finance.types';
 import type { ClothingItemRecord, OutfitRecord } from '@/features/wardrobe/types/wardrobe.types';
 import type { TaskRecord } from '@/features/tasks/types/task.types';
 import { getServerEnv } from '@/lib/config/env';
@@ -17,6 +22,7 @@ export type PlaceholderStore = {
   sessions: SessionRecord[];
   accounts: AccountRecord[];
   transactions: TransactionRecord[];
+  transactionImports: TransactionImportRecord[];
   goals: GoalRecord[];
   tasks: TaskRecord[];
   clothingItems: ClothingItemRecord[];
@@ -49,6 +55,7 @@ export function getPlaceholderStore(): PlaceholderStore {
     sessions: [],
     accounts: [],
     transactions: [],
+    transactionImports: [],
     goals: [],
     tasks: [],
     clothingItems: [],

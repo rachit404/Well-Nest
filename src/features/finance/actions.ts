@@ -43,3 +43,46 @@ export async function addToGoalAction(goalId: string, input: unknown): Promise<A
 export async function deleteGoalAction(goalId: string): Promise<ActionResult> {
   return runFinanceAction((userId) => financeService.deleteGoal(userId, goalId));
 }
+
+export async function previewTransactionCsvAction(
+  csvText: string,
+): Promise<{ ok: true; rows: financeService.TransactionCsvPreview[] } | ActionResult> {
+  const user = await requireUser();
+  let rows: financeService.TransactionCsvPreview[] = [];
+  const result = await runAction(async () => {
+    rows = financeService.previewTransactionCsv(user.id, csvText);
+  });
+  return result.ok ? { ok: true, rows } : result;
+}
+
+export async function importTransactionCsvAction(
+  fileName: string,
+  csvText: string,
+): Promise<{ ok: true; rowsImported: number; rowsSkipped: number } | ActionResult> {
+  const user = await requireUser();
+  let rowsImported = 0;
+  let rowsSkipped = 0;
+  const result = await runAction(async () => {
+    const record = financeService.importTransactionCsv(user.id, fileName, csvText);
+    rowsImported = record.rowsImported;
+    rowsSkipped = record.rowsSkipped;
+  });
+  if (result.ok) revalidatePath('/', 'layout');
+  return result.ok ? { ok: true, rowsImported, rowsSkipped } : result;
+}
+
+export async function reconcileAccountAction(
+  accountId: string,
+  date: string,
+): Promise<{ ok: true; recordedBalancePaise: number } | ActionResult> {
+  const user = await requireUser();
+  let recordedBalancePaise = 0;
+  const result = await runAction(async () => {
+    recordedBalancePaise = financeService.getAccountBalanceAtDate(user.id, accountId, date);
+  });
+  return result.ok ? { ok: true, recordedBalancePaise } : result;
+}
+
+export async function deleteTransactionImportAction(importId: string): Promise<ActionResult> {
+  return runFinanceAction((userId) => financeService.deleteTransactionImport(userId, importId));
+}

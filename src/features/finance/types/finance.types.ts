@@ -67,6 +67,7 @@ export type TransactionRecord = {
   destinationAccountId: string | null;
   paymentMethod: PaymentMethod;
   description: string;
+  importBatchId?: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -83,3 +84,13 @@ export type GoalRecord = {
 };
 
 export type AccountWithBalance = AccountRecord & { balancePaise: number };
+
+export type TransactionImportRecord = {
+  id: string;
+  userId: string;
+  fileName: string;
+  importedAt: Date;
+  rowsImported: number;
+  rowsSkipped: number;
+  duplicatesSkipped: number;
+};
