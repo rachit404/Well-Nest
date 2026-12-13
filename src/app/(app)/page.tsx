@@ -2,12 +2,22 @@ import { ArrowUpRight, ListChecks, Shirt, TriangleAlert, Wallet } from 'lucide-r
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SummaryMetric } from '@/components/ui/summary-metric';
-import { listAccounts, listGoals } from '@/features/finance/services/finance.service';
+import {
+  getMonthSummary,
+  getRecentMonthSummaries,
+  listAccounts,
+  listGoals,
+  listRecentTransactions,
+} from '@/features/finance/services/finance.service';
+import { MonthlyCashFlowChart } from '@/features/finance/components/MonthlyCashFlowChart';
+import { formatPaise } from '@/lib/money/inr';
 import { listItems } from '@/features/wardrobe/services/wardrobe.service';
-import { getTaskCounts } from '@/features/tasks/services/task.service';
+import { EMPTY_ITEM_FILTER } from '@/features/wardrobe/lib/filters';
+import { getTaskCounts, listTasks } from '@/features/tasks/services/task.service';
 import { requireUser } from '@/lib/auth/session';
-import { formatIsoDate, todayInTimeZone } from '@/lib/time/zoned-date';
+import { formatIsoDate, monthKey, todayInTimeZone } from '@/lib/time/zoned-date';
 import { cx } from '@/lib/utils/cx';
+import { getDisplayPreferences } from '@/lib/preferences/display';
 
 export const metadata: Metadata = {
   title: 'Dashboard',
@@ -42,11 +52,25 @@ const MODULE_LINKS = [
 
 export default async function DashboardPage() {
   const user = await requireUser();
+  const { mode } = await getDisplayPreferences();
   const today = todayInTimeZone(user.timezone);
   const taskCounts = getTaskCounts(user.id, today);
-  const accountCount = listAccounts(user.id).length;
-  const goalCount = listGoals(user.id).length;
-  const itemCount = listItems(user.id, 'all').length;
+  const accounts = listAccounts(user.id);
+  const accountCount = accounts.length;
+  const goals = listGoals(user.id);
+  const monthSummary = getMonthSummary(user.id, monthKey(today));
+  const monthlyCashFlow =
+    mode === 'standard' ? getRecentMonthSummaries(user.id, monthKey(today)) : [];
+  const recentTransactions = listRecentTransactions(user.id, 5);
+  const upcomingTasks = listTasks(
+    user.id,
+    { status: 'open', query: '', deadline: 'all', sort: 'deadline-asc' },
+    today,
+  )
+    .filter((task) => task.deadline !== null)
+    .slice(0, 5);
+  const goalCount = goals.length;
+  const itemCount = listItems(user.id, EMPTY_ITEM_FILTER).length;
 
   return (
     <div className="flex flex-col gap-8">
@@ -117,6 +141,115 @@ export default async function DashboardPage() {
           );
         })}
       </nav>
+
+      <section aria-label="Financial snapshot" className="grid gap-6 rounded-xl border border-border bg-surface p-6 sm:grid-cols-3">
+        <SummaryMetric label="Income this month" value={formatPaise(monthSummary.incomePaise)} tone="success" icon={Wallet} />
+        <SummaryMetric label="Expenses this month" value={formatPaise(monthSummary.expensePaise)} tone="danger" icon={Wallet} />
+        <SummaryMetric
+          label="Net this month"
+          value={formatPaise(monthSummary.netPaise)}
+          tone={monthSummary.netPaise < 0 ? 'danger' : 'success'}
+          icon={Wallet}
+        />
+      </section>
+
+      {mode === 'standard' ? <MonthlyCashFlowChart months={monthlyCashFlow} /> : null}
+
+      <div className="grid gap-8 lg:grid-cols-2">
+        <section aria-labelledby="dashboard-deadlines" className="flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="dashboard-deadlines" className="text-lg font-semibold">Deadlines to watch</h2>
+            <Link href="/tasks?status=open" className="text-sm font-medium text-accent hover:underline">View tasks</Link>
+          </div>
+          {upcomingTasks.length === 0 ? (
+            <p className="rounded-lg border border-border bg-surface p-4 text-sm text-muted-foreground">No upcoming deadlines. Add a task whenever something needs your attention.</p>
+          ) : (
+            <ul className="divide-y divide-border rounded-lg border border-border bg-surface px-4">
+              {upcomingTasks.map((task) => (
+                <li key={task.id} className="flex items-start justify-between gap-4 py-3">
+                  <div className="min-w-0">
+                    <Link
+                      href={`/tasks?status=open&q=${encodeURIComponent(task.name)}`}
+                      className="truncate font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                    >
+                      {task.name}
+                    </Link>
+                    <p className="text-sm text-muted-foreground">{task.summary || 'No summary'}</p>
+                  </div>
+                  <time dateTime={task.deadline ?? undefined} className={cx(
+                    'shrink-0 text-sm',
+                    task.deadline !== null && task.deadline < today ? 'font-medium text-danger' : 'text-muted-foreground',
+                  )}>
+                    {task.deadline ? formatIsoDate(task.deadline) : ''}
+                  </time>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section aria-labelledby="dashboard-recent-transactions" className="flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="dashboard-recent-transactions" className="text-lg font-semibold">Recent transactions</h2>
+            <Link href="/finances" className="text-sm font-medium text-accent hover:underline">View finances</Link>
+          </div>
+          {recentTransactions.length === 0 ? (
+            <p className="rounded-lg border border-border bg-surface p-4 text-sm text-muted-foreground">Your recent transactions will appear here.</p>
+          ) : (
+            <ul className="divide-y divide-border rounded-lg border border-border bg-surface px-4">
+              {recentTransactions.map((transaction) => (
+                <li key={transaction.id} className="flex items-center justify-between gap-4 py-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{transaction.description || transaction.category}</p>
+                    <p className="text-sm text-muted-foreground">{formatIsoDate(transaction.occurredOn)} · {transaction.category}</p>
+                  </div>
+                  <span className={cx(
+                    'shrink-0 font-medium tabular-nums',
+                    transaction.type === 'income' ? 'text-success' : transaction.type === 'expense' ? 'text-danger' : 'text-info',
+                  )}>
+                    {transaction.type === 'income' ? '+' : transaction.type === 'expense' ? '−' : ''}
+                    {formatPaise(transaction.amountPaise)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      {mode === 'advanced' && goals.length > 0 ? (
+        <section aria-labelledby="dashboard-goals" className="flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="dashboard-goals" className="text-lg font-semibold">Savings goals</h2>
+            <Link href="/finances" className="text-sm font-medium text-accent hover:underline">Manage goals</Link>
+          </div>
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {goals.slice(0, 3).map((goal) => {
+              const percentage = goal.targetPaise > 0 ? Math.min(100, Math.round((goal.allocatedPaise / goal.targetPaise) * 100)) : 0;
+              return (
+                <li key={goal.id} className="rounded-lg border border-border bg-surface p-4">
+                  <div className="flex justify-between gap-3">
+                    <p className="font-medium">{goal.name}</p>
+                    <span className="text-sm text-muted-foreground">{percentage}%</span>
+                  </div>
+                  <div role="img" aria-label={`${goal.name}: ${percentage}% saved`} className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
+                    <div className="h-full rounded-full bg-accent" style={{ width: `${percentage}%` }} />
+                  </div>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    {formatPaise(goal.allocatedPaise)} of {formatPaise(goal.targetPaise)}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
+
+      <section aria-label="Quick actions" className="flex flex-wrap gap-3">
+        <Link href="/finances" className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90">Add a transaction</Link>
+        <Link href="/tasks" className="rounded-md border border-border bg-surface px-4 py-2 text-sm font-medium hover:bg-muted">Add a task</Link>
+        <Link href="/wardrobe" className="rounded-md border border-border bg-surface px-4 py-2 text-sm font-medium hover:bg-muted">Add wardrobe item</Link>
+      </section>
     </div>
   );
 }
