@@ -27,7 +27,7 @@
   --color-violet-soft: var(--violet-soft);
 }
 
-/* Light is the default. The theme cookie adds the .dark class to <html>. */
+/* Light is the default. The selected theme cookie adds a palette class to <html>. */
 :root {
   color-scheme: light;
   --background: #f4f3ee;
@@ -55,27 +55,77 @@
 
 .dark {
   color-scheme: dark;
-  --background: #0f1412;
-  --surface: #161c19;
-  --foreground: #e8ede9;
-  --muted: #1d2421;
-  --muted-foreground: #9aa59e;
-  --border: #2a332f;
-  --accent: #6fc2a8;
-  --accent-foreground: #0c1210;
-  --accent-soft: #1a2f29;
-  --highlight: #f2a65c;
-  --highlight-soft: #33230f;
-  --danger: #f0877a;
-  --danger-soft: #3b1e1b;
-  --success: #7bd69a;
-  --success-soft: #163524;
-  --warning: #f2c35a;
-  --warning-soft: #352d10;
-  --info: #86b8f2;
-  --info-soft: #172a42;
-  --violet: #c3aaf0;
-  --violet-soft: #2b2140;
+  --background: #10141c;
+  --surface: #181f2b;
+  --foreground: #e7edf5;
+  --muted: #232e3e;
+  --muted-foreground: #b4c0d0;
+  --border: #344153;
+  --accent: #59b8ff;
+  --accent-foreground: #07121e;
+  --accent-soft: #17334a;
+  --highlight: #f7b267;
+  --highlight-soft: #3a2b1d;
+  --danger: #ff9696;
+  --danger-soft: #442327;
+  --success: #79d8ad;
+  --success-soft: #17392c;
+  --warning: #f5c76b;
+  --warning-soft: #3e321b;
+  --info: #7bc8ff;
+  --info-soft: #1a3150;
+  --violet: #d0a6ff;
+  --violet-soft: #33234b;
+}
+
+.midnight {
+  color-scheme: dark;
+  --background: #080f1f;
+  --surface: #111d33;
+  --foreground: #e8f0ff;
+  --muted: #1b2b47;
+  --muted-foreground: #b2c4e3;
+  --border: #304466;
+  --accent: #46d9ef;
+  --accent-foreground: #042028;
+  --accent-soft: #123849;
+  --highlight: #ffbf69;
+  --highlight-soft: #3b2b1c;
+  --danger: #ff9a9a;
+  --danger-soft: #47252f;
+  --success: #7ce0bb;
+  --success-soft: #153b35;
+  --warning: #f7d26a;
+  --warning-soft: #3d351c;
+  --info: #83caff;
+  --info-soft: #1a355a;
+  --violet: #d2b2ff;
+  --violet-soft: #332852;
+}
+
+.aurora {
+  color-scheme: dark;
+  --background: #171321;
+  --surface: #211b30;
+  --foreground: #f3edff;
+  --muted: #30283f;
+  --muted-foreground: #c8bddb;
+  --border: #443852;
+  --accent: #c7a6ff;
+  --accent-foreground: #24163a;
+  --accent-soft: #3a2b53;
+  --highlight: #ffb781;
+  --highlight-soft: #422b27;
+  --danger: #ff9eaa;
+  --danger-soft: #482630;
+  --success: #8fdfb5;
+  --success-soft: #1d3d33;
+  --warning: #f2ce78;
+  --warning-soft: #41371f;
+  --info: #9bc9ff;
+  --info-soft: #263757;
+  --violet: #d9b8ff;
+  --violet-soft: #39294f;
 }
 
 @keyframes rise {

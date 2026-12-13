@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
-import { updateTimezone } from '@/features/auth/services/auth.service';
+import { changePassword, updateTimezone, updateUsername } from '@/features/auth/services/auth.service';
 import { requireUser } from '@/lib/auth/session';
 import { runAction, type ActionResult } from '@/lib/actions/run-action';
 import {
@@ -40,4 +40,20 @@ export async function updateTimezoneAction(timezone: string): Promise<ActionResu
   const result = await runAction(async () => updateTimezone(user.id, timezone));
   if (result.ok) revalidatePath('/', 'layout');
   return result;
+}
+
+export async function updateUsernameAction(input: { username: string; currentPassword: string }): Promise<ActionResult> {
+  const user = await requireUser();
+  const result = await runAction(async () => updateUsername(user.id, input));
+  if (result.ok) revalidatePath('/', 'layout');
+  return result;
+}
+
+export async function changePasswordAction(input: {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+}): Promise<ActionResult> {
+  const user = await requireUser();
+  return runAction(async () => changePassword(user.id, input));
 }

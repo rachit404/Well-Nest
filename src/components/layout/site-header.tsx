@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { Leaf } from 'lucide-react';
+import { Leaf, Settings } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { AppNav } from '@/components/layout/app-nav';
 import { APP_NAME } from '@/lib/config/app';
 import { cx } from '@/lib/utils/cx';
@@ -17,6 +18,8 @@ type SiteHeaderProps = {
 
 export function SiteHeader({ controls, signOut }: SiteHeaderProps) {
   const [isHidden, setIsHidden] = useState(false);
+  const pathname = usePathname();
+  const isSettingsCurrent = pathname === '/settings' || pathname.startsWith('/settings/');
 
   useEffect(() => {
     let lastScrollY = window.scrollY;
@@ -52,7 +55,7 @@ export function SiteHeader({ controls, signOut }: SiteHeaderProps) {
         isHidden && '-translate-y-full',
       )}
     >
-      <div className="flex w-full flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-6 lg:flex-nowrap lg:px-10">
+      <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3 sm:px-6 lg:flex-nowrap lg:gap-x-6 lg:px-10">
         <Link
           href="/"
           className="order-1 flex items-center gap-2.5 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
@@ -65,8 +68,23 @@ export function SiteHeader({ controls, signOut }: SiteHeaderProps) {
         <div className="order-3 w-full min-w-0 lg:order-2 lg:flex lg:w-auto lg:flex-1 lg:justify-center">
           <AppNav />
         </div>
-        <div className="order-2 ml-auto flex items-center gap-2 lg:order-3">
+        <div className="order-2 ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2 lg:order-3">
           {controls}
+          <Link
+            href="/settings"
+            aria-label="Settings"
+            aria-current={isSettingsCurrent ? 'page' : undefined}
+            title="Settings"
+            className={cx(
+              'flex size-9 shrink-0 items-center justify-center rounded-full transition-colors duration-200',
+              'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+              isSettingsCurrent
+                ? 'bg-accent-soft text-accent'
+                : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+            )}
+          >
+            <Settings aria-hidden="true" className="size-4" />
+          </Link>
           {signOut}
         </div>
       </div>

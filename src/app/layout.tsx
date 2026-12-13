@@ -31,7 +31,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${theme === 'dark' ? 'dark' : ''} bg-background`}
+      className={`${geistSans.variable} ${geistMono.variable} ${theme === 'light' ? '' : theme} bg-background`}
     >
       <body className="min-h-dvh bg-background font-sans text-foreground antialiased">{children}</body>
     </html>

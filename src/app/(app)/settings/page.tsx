@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import { ModeSwitcher } from '@/components/layout/mode-switcher';
 import { PageHeader } from '@/components/layout/page-header';
-import { ThemeToggle } from '@/components/layout/theme-toggle';
+import { ThemeSelector } from '@/components/layout/theme-selector';
 import { Button } from '@/components/ui/button';
+import { AccountSettingsForm } from '@/features/settings/components/AccountSettingsForm';
 import { logoutAction } from '@/features/auth/actions';
 import { SetupStatusPanel } from '@/features/setup/components/SetupStatusPanel';
 import { TimezoneForm } from '@/features/settings/components/TimezoneForm';
@@ -31,8 +32,8 @@ export default async function SettingsPage() {
         </h2>
         <div className="flex flex-col gap-5 rounded-lg border border-border bg-surface p-5">
           <div className="flex flex-col gap-2">
-            <p className="text-sm font-medium">Theme</p>
-            <ThemeToggle theme={theme} />
+            <p className="text-sm font-medium">Color theme</p>
+            <ThemeSelector theme={theme} />
           </div>
           <div className="flex flex-col gap-2">
             <p className="text-sm font-medium">Mode</p>
@@ -52,6 +53,7 @@ export default async function SettingsPage() {
         <h2 id="account-heading" className="text-xl font-medium">
           Account
         </h2>
+        <AccountSettingsForm username={user.username} />
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-surface p-5">
           <p className="text-sm text-muted-foreground">Signed in as {user.username}.</p>
           <form action={logoutAction}>
@@ -59,6 +61,19 @@ export default async function SettingsPage() {
               Sign out
             </Button>
           </form>
+        </div>
+      </section>
+
+      <section aria-labelledby="data-heading" className="flex flex-col gap-4">
+        <h2 id="data-heading" className="text-xl font-medium">Your data</h2>
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-surface p-5">
+          <div>
+            <p className="font-medium">Download a JSON export</p>
+            <p className="text-sm text-muted-foreground">Includes your account settings and records; excludes passwords and session tokens.</p>
+          </div>
+          <a href="/api/export" download className="inline-flex h-10 items-center justify-center rounded-md border border-border bg-surface px-4 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+            Export my data
+          </a>
         </div>
       </section>
 

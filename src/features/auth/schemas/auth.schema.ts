@@ -32,5 +32,21 @@ export const signupFormSchema = signupSchema
     path: ['confirmPassword'],
   });
 
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'Enter your current password.').max(MAX_PASSWORD_BYTES),
+    newPassword: passwordSchema,
+    confirmPassword: z.string(),
+  })
+  .refine((values) => values.newPassword === values.confirmPassword, {
+    message: 'Passwords do not match.',
+    path: ['confirmPassword'],
+  });
+
+export const usernameUpdateSchema = z.object({
+  username: usernameSchema,
+  currentPassword: z.string().min(1, 'Enter your current password.').max(MAX_PASSWORD_BYTES),
+});
+
 export type LoginFormValues = z.infer<typeof loginSchema>;
 export type SignupFormValues = z.infer<typeof signupFormSchema>;
