@@ -33,7 +33,7 @@ export function AppShell({ children, mode }: AppShellProps) {
         Skip to content
       </a>
       <SiteHeader controls={<ModeSwitcher mode={mode} />} signOut={signOut} />
-      <main id="main-content" tabIndex={-1} className="w-full flex-1 px-4 py-8 sm:px-6 lg:px-10">
+      <main id="main-content" tabIndex={-1} className="w-full flex-1 px-4 py-6 sm:px-5 lg:px-8">
         {children}
       </main>
     </div>

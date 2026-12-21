@@ -2,6 +2,7 @@ import type { DatabaseStatus } from '@/lib/database/mongodb';
 
 type SetupStatusPanelProps = {
   database: DatabaseStatus;
+  nodeEnv: 'development' | 'test' | 'production';
   authSecretConfigured: boolean;
   storageDriver: string;
 };
@@ -18,7 +19,7 @@ function describeDatabase(database: DatabaseStatus): Omit<StatusRow, 'name'> {
     case 'connected':
       return {
         value: 'Connected',
-        detail: `Records are read from and written to the ${database.databaseName} database.`,
+        detail: `PB statements and user accounts use ${database.databaseName}. Finance, tasks and wardrobe are still local-only.`,
         ready: true,
       };
     case 'unavailable':
@@ -36,16 +37,19 @@ function describeDatabase(database: DatabaseStatus): Omit<StatusRow, 'name'> {
   }
 }
 
-export function SetupStatusPanel({ database, authSecretConfigured, storageDriver }: SetupStatusPanelProps) {
+export function SetupStatusPanel({ database, nodeEnv, authSecretConfigured, storageDriver }: SetupStatusPanelProps) {
+  const developmentSecretFallback = nodeEnv !== 'production' && !authSecretConfigured;
   const rows: StatusRow[] = [
     { name: 'Database', ...describeDatabase(database) },
     {
       name: 'Sign-in secret',
-      value: authSecretConfigured ? 'Set' : 'Missing',
+      value: authSecretConfigured ? 'Configured' : developmentSecretFallback ? 'Temporary development key' : 'Missing',
       detail: authSecretConfigured
-        ? 'Sessions can be signed.'
-        : 'Set AUTH_SECRET before sign-in is enabled.',
-      ready: authSecretConfigured,
+        ? 'Sessions are signed with the configured secret.'
+        : developmentSecretFallback
+          ? 'Sign-in uses an ephemeral key; sessions reset after a server restart. Set AUTH_SECRET to keep them stable.'
+          : 'Set AUTH_SECRET before sign-in is enabled.',
+      ready: authSecretConfigured || developmentSecretFallback,
     },
     {
       name: 'File storage',

@@ -20,11 +20,26 @@ export default async function SettingsPage() {
   const user = await requireUser();
   const { theme, mode } = await getDisplayPreferences();
   const database = await getDatabaseStatus();
-  const { authSecretConfigured, storageDriver } = getSetupStatus();
+  const { authSecretConfigured, nodeEnv, storageDriver } = getSetupStatus();
 
   return (
-    <div className="flex flex-col gap-12">
+    <div className="flex flex-col gap-8">
       <PageHeader title="Settings" description="Display, time zone, account and setup." />
+
+      <section aria-labelledby="account-heading" className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 id="account-heading" className="text-lg font-semibold">Account details</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Signed in as <span className="font-medium text-foreground">{user.username}</span></p>
+          </div>
+          <form action={logoutAction}>
+            <Button type="submit" variant="secondary" size="sm">
+              Sign out
+            </Button>
+          </form>
+        </div>
+        <AccountSettingsForm username={user.username} />
+      </section>
 
       <section aria-labelledby="display-heading" className="flex flex-col gap-4">
         <h2 id="display-heading" className="text-xl font-medium">
@@ -49,21 +64,6 @@ export default async function SettingsPage() {
         <TimezoneForm timezone={user.timezone} />
       </section>
 
-      <section aria-labelledby="account-heading" className="flex flex-col gap-4">
-        <h2 id="account-heading" className="text-xl font-medium">
-          Account
-        </h2>
-        <AccountSettingsForm username={user.username} />
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-surface p-5">
-          <p className="text-sm text-muted-foreground">Signed in as {user.username}.</p>
-          <form action={logoutAction}>
-            <Button type="submit" variant="secondary">
-              Sign out
-            </Button>
-          </form>
-        </div>
-      </section>
-
       <section aria-labelledby="data-heading" className="flex flex-col gap-4">
         <h2 id="data-heading" className="text-xl font-medium">Your data</h2>
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-surface p-5">
@@ -81,7 +81,7 @@ export default async function SettingsPage() {
         <h2 id="setup-heading" className="text-xl font-medium">
           Setup status
         </h2>
-        <SetupStatusPanel database={database} authSecretConfigured={authSecretConfigured} storageDriver={storageDriver} />
+        <SetupStatusPanel database={database} nodeEnv={nodeEnv} authSecretConfigured={authSecretConfigured} storageDriver={storageDriver} />
       </section>
     </div>
   );

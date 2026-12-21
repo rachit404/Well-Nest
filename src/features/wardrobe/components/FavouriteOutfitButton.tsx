@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { toggleOutfitFavouriteAction } from '@/features/wardrobe/actions';
 
@@ -34,11 +35,7 @@ export function FavouriteOutfitButton({ outfitId, outfitName, isFavourite }: Fav
       >
         {isFavourite ? 'Favourited' : 'Favourite'}
       </Button>
-      {serverError ? (
-        <p role="alert" className="text-sm text-danger">
-          {serverError}
-        </p>
-      ) : null}
+      {serverError ? <Alert>{serverError}</Alert> : null}
     </div>
   );
 }

@@ -5,6 +5,21 @@ const blankToUndefined = (value: unknown) =>
   typeof value === 'string' && value.trim() === '' ? undefined : value;
 
 const optionalText = z.preprocess(blankToUndefined, z.string().trim().min(1).optional());
+const optionalLocalOcrUrl = z
+  .preprocess(blankToUndefined, z.url().optional())
+  .refine((value) => {
+    if (!value) return true;
+    const url = new URL(value);
+    return (
+      url.protocol === 'http:' &&
+      ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) &&
+      url.pathname === '/' &&
+      !url.username &&
+      !url.password &&
+      !url.search &&
+      !url.hash
+    );
+  }, 'Must be an HTTP loopback URL without a path or credentials');
 
 const serverEnvSchema = z.object({
   NODE_ENV: z.preprocess(
@@ -12,6 +27,7 @@ const serverEnvSchema = z.object({
     z.enum(['development', 'test', 'production']).default('development'),
   ),
   APP_URL: z.preprocess(blankToUndefined, z.url().optional()),
+  OCR_SERVICE_URL: optionalLocalOcrUrl,
   MONGODB_URI: z.preprocess(
     blankToUndefined,
     z
@@ -27,9 +43,9 @@ const serverEnvSchema = z.object({
     blankToUndefined,
     z.string().min(32, 'Must be at least 32 characters').optional(),
   ),
-  SESSION_MAX_AGE_DAYS: z.preprocess(
+  SESSION_MAX_AGE_MINUTES: z.preprocess(
     blankToUndefined,
-    z.coerce.number().int().min(1).max(90).default(7),
+    z.coerce.number().int().min(1).max(129_600).default(5),
   ),
   STORAGE_DRIVER: z.preprocess(blankToUndefined, z.enum(['local']).default('local')),
   LOCAL_STORAGE_PATH: z.preprocess(blankToUndefined, z.string().min(1).default('./storage')),
@@ -83,4 +99,9 @@ export function getSetupStatus(): SetupStatus {
     authSecretConfigured: env.AUTH_SECRET !== undefined,
     storageDriver: env.STORAGE_DRIVER,
   };
+}
+
+export function getLocalOcrServiceUrl(): string | undefined {
+  const env = getServerEnv();
+  return env.OCR_SERVICE_URL ?? (env.NODE_ENV === 'development' ? 'http://127.0.0.1:8000' : undefined);
 }

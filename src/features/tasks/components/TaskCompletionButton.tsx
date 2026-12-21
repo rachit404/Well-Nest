@@ -2,6 +2,7 @@
 
 import { CircleCheck, RotateCcw } from 'lucide-react';
 import { useState, useTransition } from 'react';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { setTaskStatusAction } from '@/features/tasks/actions';
 import type { TaskRecord } from '@/features/tasks/types/task.types';
@@ -37,11 +38,7 @@ export function TaskCompletionButton({ taskId, taskName, isCompleted }: TaskComp
         {isCompleted ? <RotateCcw aria-hidden="true" className="size-4" /> : <CircleCheck aria-hidden="true" className="size-4" />}
         {isPending ? 'Saving...' : isCompleted ? 'Reopen' : 'Mark complete'}
       </Button>
-      {serverError ? (
-        <p role="alert" className="text-sm text-danger">
-          {serverError}
-        </p>
-      ) : null}
+      {serverError ? <Alert>{serverError}</Alert> : null}
     </div>
   );
 }

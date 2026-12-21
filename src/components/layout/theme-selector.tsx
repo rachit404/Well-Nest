@@ -5,6 +5,7 @@ import { useTransition } from 'react';
 import { setThemeAction } from '@/features/settings/actions';
 import { THEMES, type Theme } from '@/lib/config/preferences';
 import { cx } from '@/lib/utils/cx';
+import { SelectInput } from '@/components/ui/form-controls';
 
 type ThemeSelectorProps = {
   theme: Theme;
@@ -46,6 +47,20 @@ const THEME_OPTIONS: readonly {
     swatch: 'bg-[#281f37]',
     accent: 'bg-[#c7a6ff]',
   },
+  {
+    value: 'ledger-light',
+    label: 'Ledger Light',
+    description: 'Clean slate, deep teal and brass',
+    swatch: 'bg-[#f3f6f7]',
+    accent: 'bg-[#0b6257]',
+  },
+  {
+    value: 'ledger-dark',
+    label: 'Ledger Dark',
+    description: 'Midnight slate, mint and brass',
+    swatch: 'bg-[#152329]',
+    accent: 'bg-[#54c7a6]',
+  },
 ];
 
 export function ThemeSelector({ theme, compact = false }: ThemeSelectorProps) {
@@ -61,27 +76,27 @@ export function ThemeSelector({ theme, compact = false }: ThemeSelectorProps) {
     return (
       <label className="flex items-center">
         <span className="sr-only">Color theme</span>
-        <select
+        <SelectInput
           value={theme}
           disabled={isPending}
           onChange={(event) => {
             const nextTheme = THEMES.find((option) => option === event.currentTarget.value);
             if (nextTheme) chooseTheme(nextTheme);
           }}
-          className="h-9 max-w-40 rounded-md border border-border bg-surface px-3 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="max-w-40"
         >
           {THEME_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>
           ))}
-        </select>
+        </SelectInput>
       </label>
     );
   }
 
   return (
-    <fieldset className="grid min-w-0 gap-2 border-0 p-0 sm:grid-cols-2 xl:grid-cols-4">
+    <fieldset className="grid min-w-0 gap-2 border-0 p-0 sm:grid-cols-2 xl:grid-cols-3">
       <legend className="sr-only">Color theme</legend>
       {THEME_OPTIONS.map((option) => {
         const isSelected = option.value === theme;

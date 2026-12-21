@@ -1,0 +1,27 @@
+import { z } from 'zod';
+import { isValidIsoDate } from '@/lib/time/zoned-date';
+
+const money = z.coerce.number().finite().nonnegative();
+
+export const pbAccountInputSchema = z.object({
+  accountName: z.string().trim().min(1, 'Enter an account name.').max(80),
+  bankName: z.string().trim().min(1, 'Enter a bank name.').max(80),
+  accountNumber: z.string().trim().max(40),
+});
+
+export const pbEntryInputSchema = z.object({
+  accountId: z.string().min(1, 'Choose an account.'),
+  date: z.string().refine(isValidIsoDate, 'Enter a valid date.'),
+  chequeNo: z.string().trim().max(40),
+  bankName: z.string().trim().max(80),
+  particulars: z.string().trim().max(240),
+  withdrawals: money,
+  deposits: money,
+  drCr: z.enum(['DR', 'CR']),
+  balance: money,
+  amount: money,
+  tds: money,
+  netAmount: money,
+  sourceFileName: z.string().trim().max(240).nullable(),
+  sourcePage: z.number().int().positive().nullable(),
+});

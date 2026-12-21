@@ -7,11 +7,12 @@ type DialogProps = {
   onClose: () => void;
   title: string;
   description?: string;
+  size?: 'default' | 'wide';
   children: ReactNode;
 };
 
 /** Native <dialog> gives focus trapping, Escape handling and the top layer for free. */
-export function Dialog({ open, onClose, title, description, children }: DialogProps) {
+export function Dialog({ open, onClose, title, description, size = 'default', children }: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const descriptionId = useId();
@@ -32,9 +33,11 @@ export function Dialog({ open, onClose, title, description, children }: DialogPr
       }}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
-      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-lg border border-border bg-surface p-0 text-foreground backdrop:bg-black/40"
+      className={`m-auto max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-lg border border-border bg-surface p-0 text-foreground backdrop:bg-black/40 ${
+        size === 'wide' ? 'sm:w-[80vw] sm:max-w-none backdrop:backdrop-blur-sm' : 'max-w-2xl'
+      }`}
     >
-      <div className="flex flex-col gap-6 p-6">
+      <div className="flex flex-col gap-5 p-5">
         <header className="flex flex-col gap-1">
           <h2 id={titleId} className="text-lg font-semibold tracking-tight">
             {title}

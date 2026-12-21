@@ -1,10 +1,11 @@
 'use client';
 
 import { useState, useTransition, type FormEvent } from 'react';
+import { ActionDialog } from '@/components/ui/action-dialog';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { TextInput } from '@/components/ui/form-controls';
-import { FormField } from '@/components/ui/form-field';
+import { PasswordInput } from '@/features/auth/components/PasswordInput';
 import { changePasswordAction, updateUsernameAction } from '@/features/settings/actions';
 
 type AccountSettingsFormProps = {
@@ -12,38 +13,110 @@ type AccountSettingsFormProps = {
 };
 
 export function AccountSettingsForm({ username }: AccountSettingsFormProps) {
-  const [usernameError, setUsernameError] = useState<string | null>(null);
-  const [usernameMessage, setUsernameMessage] = useState<string | null>(null);
-  const [passwordError, setPasswordError] = useState<string | null>(null);
-  const [passwordMessage, setPasswordMessage] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  return (
+    <div className="flex flex-col gap-3">
+      {notice ? <Alert tone="success">{notice}</Alert> : null}
+      <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
+        <dl className="grid gap-1">
+          <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Username</dt>
+          <dd className="font-semibold">{username}</dd>
+        </dl>
+        <div className="flex flex-wrap gap-2">
+          <ActionDialog
+            triggerLabel="Edit profile"
+            title="Edit username"
+            description="Confirm your current password before changing your username."
+          >
+            {(close) => (
+              <UsernameForm
+                username={username}
+                onClose={close}
+                onSaved={() => {
+                  setNotice('Username updated.');
+                  close();
+                }}
+              />
+            )}
+          </ActionDialog>
+          <ActionDialog
+            triggerLabel="Reset password"
+            title="Reset password"
+            description="Verify your current password, then choose a new password."
+          >
+            {(close) => (
+              <PasswordForm
+                onClose={close}
+                onSaved={() => {
+                  setNotice('Password updated.');
+                  close();
+                }}
+              />
+            )}
+          </ActionDialog>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function UsernameForm({
+  username,
+  onClose,
+  onSaved,
+}: {
+  username: string;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  const updateUsername = (event: FormEvent<HTMLFormElement>) => {
+  const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const formElement = event.currentTarget;
-    const form = new FormData(formElement);
-    setUsernameError(null);
-    setUsernameMessage(null);
+    const form = new FormData(event.currentTarget);
+    setError(null);
     startTransition(async () => {
       const result = await updateUsernameAction({
         username: String(form.get('username') ?? ''),
         currentPassword: String(form.get('currentPassword') ?? ''),
       });
       if (!result.ok) {
-        setUsernameError(result.error);
+        setError(result.error);
         return;
       }
-      setUsernameMessage('Username updated.');
-      formElement.reset();
+      onSaved();
     });
   };
 
-  const updatePassword = (event: FormEvent<HTMLFormElement>) => {
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-4">
+      {error ? <Alert tone="error">{error}</Alert> : null}
+      <label className="flex flex-col gap-1.5 text-sm font-medium" htmlFor="account-username">
+        Username
+        <TextInput id="account-username" name="username" defaultValue={username} required autoComplete="username" />
+      </label>
+      <label className="flex flex-col gap-1.5 text-sm font-medium" htmlFor="username-current-password">
+        Current password
+        <PasswordInput id="username-current-password" name="currentPassword" required autoComplete="current-password" />
+      </label>
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
+        <Button type="submit" variant="primary" disabled={isPending}>{isPending ? 'Saving…' : 'Save changes'}</Button>
+      </div>
+    </form>
+  );
+}
+
+function PasswordForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const [error, setError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const formElement = event.currentTarget;
-    const form = new FormData(formElement);
-    setPasswordError(null);
-    setPasswordMessage(null);
+    const form = new FormData(event.currentTarget);
+    setError(null);
     startTransition(async () => {
       const result = await changePasswordAction({
         currentPassword: String(form.get('currentPassword') ?? ''),
@@ -51,50 +124,33 @@ export function AccountSettingsForm({ username }: AccountSettingsFormProps) {
         confirmPassword: String(form.get('confirmPassword') ?? ''),
       });
       if (!result.ok) {
-        setPasswordError(result.error);
+        setError(result.error);
         return;
       }
-      setPasswordMessage('Password updated.');
-      formElement.reset();
+      onSaved();
     });
   };
 
   return (
-    <div className="grid gap-8 lg:grid-cols-2">
-      <form onSubmit={updateUsername} className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-5">
-        <div>
-          <h3 className="font-medium">Username</h3>
-          <p className="text-sm text-muted-foreground">Confirm your password to change your username.</p>
-        </div>
-        {usernameError ? <Alert tone="error">{usernameError}</Alert> : null}
-        {usernameMessage ? <Alert tone="success">{usernameMessage}</Alert> : null}
-        <FormField id="account-username" label="Username">
-          <TextInput id="account-username" name="username" defaultValue={username} required autoComplete="username" />
-        </FormField>
-        <FormField id="username-current-password" label="Current password">
-          <TextInput id="username-current-password" name="currentPassword" type="password" required autoComplete="current-password" />
-        </FormField>
-        <Button type="submit" variant="secondary" disabled={isPending}>{isPending ? 'Saving…' : 'Update username'}</Button>
-      </form>
-
-      <form onSubmit={updatePassword} className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-5">
-        <div>
-          <h3 className="font-medium">Password</h3>
-          <p className="text-sm text-muted-foreground">Use at least 8 characters. Passwords are never displayed.</p>
-        </div>
-        {passwordError ? <Alert tone="error">{passwordError}</Alert> : null}
-        {passwordMessage ? <Alert tone="success">{passwordMessage}</Alert> : null}
-        <FormField id="password-current" label="Current password">
-          <TextInput id="password-current" name="currentPassword" type="password" required autoComplete="current-password" />
-        </FormField>
-        <FormField id="password-new" label="New password">
-          <TextInput id="password-new" name="newPassword" type="password" minLength={8} required autoComplete="new-password" />
-        </FormField>
-        <FormField id="password-confirm" label="Confirm new password">
-          <TextInput id="password-confirm" name="confirmPassword" type="password" minLength={8} required autoComplete="new-password" />
-        </FormField>
-        <Button type="submit" variant="secondary" disabled={isPending}>{isPending ? 'Saving…' : 'Change password'}</Button>
-      </form>
-    </div>
+    <form onSubmit={submit} className="flex flex-col gap-4">
+      {error ? <Alert tone="error">{error}</Alert> : null}
+      <label className="flex flex-col gap-1.5 text-sm font-medium" htmlFor="password-current">
+        Current password
+        <PasswordInput id="password-current" name="currentPassword" required autoComplete="current-password" />
+      </label>
+      <label className="flex flex-col gap-1.5 text-sm font-medium" htmlFor="password-new">
+        New password
+        <PasswordInput id="password-new" name="newPassword" minLength={8} required autoComplete="new-password" />
+      </label>
+      <label className="flex flex-col gap-1.5 text-sm font-medium" htmlFor="password-confirm">
+        Confirm new password
+        <PasswordInput id="password-confirm" name="confirmPassword" minLength={8} required autoComplete="new-password" />
+      </label>
+      <p className="text-xs text-muted-foreground">Use at least 8 characters. Passwords are never shown or stored in plain text.</p>
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
+        <Button type="submit" variant="primary" disabled={isPending}>{isPending ? 'Updating…' : 'Update password'}</Button>
+      </div>
+    </form>
   );
 }

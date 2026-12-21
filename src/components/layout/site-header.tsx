@@ -55,7 +55,7 @@ export function SiteHeader({ controls, signOut }: SiteHeaderProps) {
         isHidden && '-translate-y-full',
       )}
     >
-      <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3 sm:px-6 lg:flex-nowrap lg:gap-x-6 lg:px-10">
+      <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:px-5 lg:flex-nowrap lg:gap-x-5 lg:px-8">
         <Link
           href="/"
           className="order-1 flex items-center gap-2.5 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"

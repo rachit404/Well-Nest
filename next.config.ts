@@ -15,8 +15,27 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  serverExternalPackages: ['pdfjs-dist'],
+  allowedDevOrigins: isProduction ? [] : ['127.0.0.1'],
+  experimental: {
+    serverActions: {
+      allowedOrigins: isProduction ? [] : ['127.0.0.1:3000'],
+    },
+  },
+  logging: {
+    serverFunctions: false,
+    incomingRequests: {
+      ignore: [/^\/(?:login|signup)(?:\?.*)?$/],
+    },
+  },
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }];
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      {
+        source: '/login',
+        headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+      },
+    ];
   },
 };
 

@@ -5,11 +5,12 @@ const variantClasses = {
   primary: 'bg-accent text-accent-foreground hover:opacity-90',
   secondary: 'border border-border bg-surface text-foreground hover:bg-muted',
   ghost: 'text-foreground hover:bg-muted',
+  danger: 'border border-danger/40 bg-danger-soft text-danger hover:opacity-90',
 } as const;
 
 const sizeClasses = {
-  sm: 'h-8 px-3 text-sm',
-  md: 'h-10 px-4 text-sm',
+  sm: 'h-7 px-2.5 text-xs',
+  md: 'h-9 px-3.5 text-sm',
 } as const;
 
 export type ButtonVariant = keyof typeof variantClasses;

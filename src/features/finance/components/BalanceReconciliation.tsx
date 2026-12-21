@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { Alert } from '@/components/ui/alert';
 import { reconcileAccountAction } from '@/features/finance/actions';
 import { FormField } from '@/components/ui/form-field';
 import { SelectInput, TextInput } from '@/components/ui/form-controls';
@@ -92,13 +93,13 @@ export function BalanceReconciliation({ accounts }: BalanceReconciliationProps) 
           >
             {isPending ? 'Comparing…' : 'Compare balances'}
           </button>
-          {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
+          {error ? <Alert>{error}</Alert> : null}
           {checked && account && statementPaise !== null && recordedBalance !== null ? (
-            <p role="status" className="text-sm">
+            <Alert tone={statementPaise === recordedBalance ? 'success' : 'warning'}>
               {statementPaise === recordedBalance
                 ? `Balances match at ${formatPaise(statementPaise)} on ${statementDate}.`
                 : `Difference on ${statementDate}: ${formatPaise(statementPaise - recordedBalance)} (statement minus recorded balance of ${formatPaise(recordedBalance)}).`}
-            </p>
+            </Alert>
           ) : null}
         </>
       )}

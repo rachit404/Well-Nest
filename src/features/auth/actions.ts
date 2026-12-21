@@ -7,13 +7,17 @@ import { safeNextPath } from '@/lib/auth/safe-redirect';
 import { runAction, type ActionResult } from '@/lib/actions/run-action';
 import { signIn, signUp } from './services/auth.service';
 
-export async function loginAction(input: { username: string; password: string; next?: string }): Promise<ActionResult> {
+type LoginActionResult = { ok: true; redirectTo: string } | { ok: false; error: string };
+
+export async function loginAction(
+  input: { username: string; password: string; next?: string },
+): Promise<LoginActionResult> {
   const result = await runAction(async () => {
     const session = await signIn(input);
     await setSessionCookie(session.token, session.expiresAt);
   });
   if (!result.ok) return result;
-  redirect(safeNextPath(input.next));
+  return { ok: true, redirectTo: safeNextPath(input.next) };
 }
 
 export async function signupAction(input: { username: string; password: string }): Promise<ActionResult> {

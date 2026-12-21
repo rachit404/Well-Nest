@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -15,10 +16,11 @@ import { PasswordInput } from './PasswordInput';
 
 type LoginFormProps = {
   next: string;
-  demoCredentials: { username: string; password: string } | null;
+  databaseUnavailable: boolean;
 };
 
-export function LoginForm({ next, demoCredentials }: LoginFormProps) {
+export function LoginForm({ next, databaseUnavailable }: LoginFormProps) {
+  const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const {
@@ -33,13 +35,27 @@ export function LoginForm({ next, demoCredentials }: LoginFormProps) {
   const onSubmit = (values: LoginFormValues) => {
     setServerError(null);
     startTransition(async () => {
-      const result = await loginAction({ ...values, next });
-      if (!result.ok) setServerError(result.error);
+      try {
+        const result = await loginAction({ ...values, next });
+        if (!result.ok) setServerError(result.error);
+        else router.replace(result.redirectTo);
+      } catch (error) {
+        console.error(
+          '[WellNest] Sign-in request failed:',
+          error instanceof Error ? error.name : 'unknown error',
+        );
+        setServerError('Sign-in could not be completed. Refresh the page and try again.');
+      }
     });
   };
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
+      {databaseUnavailable ? (
+        <Alert>
+          WellNest cannot reach MongoDB Atlas right now. Check your Atlas IP access list and cluster availability, then try again.
+        </Alert>
+      ) : null}
       {serverError ? <Alert>{serverError}</Alert> : null}
 
       <FormField id="login-username" label="Username" error={errors.username?.message}>
@@ -67,13 +83,6 @@ export function LoginForm({ next, demoCredentials }: LoginFormProps) {
       <Button type="submit" className="w-full" disabled={isPending}>
         {isPending ? 'Signing in...' : 'Sign in'}
       </Button>
-
-      {demoCredentials ? (
-        <p className="rounded-md border border-border bg-muted px-3 py-2 text-sm text-muted-foreground">
-          Placeholder account: <span className="font-mono text-foreground">{demoCredentials.username}</span> /{' '}
-          <span className="font-mono text-foreground">{demoCredentials.password}</span>
-        </p>
-      ) : null}
 
       <p className="text-center text-sm text-muted-foreground">
         New to WellNest?{' '}

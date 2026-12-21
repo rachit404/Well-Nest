@@ -4,6 +4,7 @@ import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
 import { APP_NAME } from '@/lib/config/app';
 import { parseTheme, THEME_COOKIE } from '@/lib/config/preferences';
+import { ToastProvider } from '@/components/ui/toast';
 import './globals.css';
 
 const geistSans = Geist({ subsets: ['latin'], variable: '--font-geist-sans' });
@@ -33,7 +34,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} ${theme === 'light' ? '' : theme} bg-background`}
     >
-      <body className="min-h-dvh bg-background font-sans text-foreground antialiased">{children}</body>
+      <body className="min-h-dvh bg-background font-sans text-foreground antialiased">
+        <ToastProvider>{children}</ToastProvider>
+      </body>
     </html>
   );
 }

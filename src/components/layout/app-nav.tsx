@@ -27,7 +27,7 @@ export function AppNav() {
                 href={item.href}
                 aria-current={isCurrent ? 'page' : undefined}
                 className={cx(
-                  'flex min-h-10 items-center gap-2 rounded-full px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors duration-200',
+                  'flex min-h-9 items-center gap-1.5 rounded-full px-2.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors duration-200',
                   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
                   isCurrent ? 'bg-accent-soft text-accent' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                 )}

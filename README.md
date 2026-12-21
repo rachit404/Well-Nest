@@ -5,7 +5,7 @@ Settings provide four persistent color palettes; the Standard dashboard and Adva
 
 ## Status
 
-The dashboard, authentication, finance, task, wardrobe, and settings interfaces are implemented. Until MongoDB repositories are connected, development uses clearly labeled sample records held in memory; changes reset when the development server restarts. Do not configure `MONGODB_URI` expecting persistence yet. V2 enhancements and scope are tracked in `V2.md`.
+The dashboard, authentication, finance, task, wardrobe, and settings interfaces are implemented. Authentication and PassBook bank-statement data use MongoDB when configured; finance, tasks, and wardrobe still use clearly labeled in-memory sample records that reset when the development server restarts. V2 enhancements and scope are tracked in `V2.md`.
 
 ## Quick start
 
@@ -15,7 +15,7 @@ cp .env.example .env.development.local
 npm run dev
 ```
 
-Open http://localhost:3000. Without `MONGODB_URI`, the local preview uses sample in-memory data and the sign-in page displays the demo credentials. This mode is for local review only.
+Open http://localhost:3000. Without `MONGODB_URI`, the local preview uses sample in-memory data and a server-seeded placeholder account. Create a local account from the sign-up page if needed. This mode is for local review only.
 
 - Environment variables: `docs/ENVIRONMENT_SETUP.md`
 - MongoDB Atlas: `docs/MONGODB_SETUP.md`

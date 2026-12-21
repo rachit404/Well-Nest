@@ -1,6 +1,6 @@
 # MongoDB Atlas setup
 
-WellNest stores everything in MongoDB Atlas. You can run the app before the database exists: it stays in setup mode and shows that nothing is connected.
+WellNest uses MongoDB Atlas for user accounts, sessions and PB bank-statement data. Finance, tasks and wardrobe still use development-only in-memory storage and reset when the server restarts. You can run the app before the database exists: it stays in setup mode and shows that nothing is connected.
 
 ## 1. Create an Atlas account
 
@@ -58,7 +58,13 @@ Do not wrap the value in quotes unless it contains spaces. Never commit this fil
 
 The check uses the same connection that later features will use, so this confirms the whole path.
 
-## 9. Troubleshooting
+## 9. PassBook account deletion
+
+Deleting a PassBook account schedules its account record and statement entries for MongoDB TTL removal 14 days later. The account is hidden immediately and can be restored from **PassBook → Account Settings → Recently deleted** before the deadline. TTL cleanup is asynchronous, so permanent deletion may occur shortly after the deadline rather than at an exact time.
+
+The application creates the required TTL indexes when an account is scheduled for deletion; no manual index setup is needed. Without `MONGODB_URI`, development uses an in-memory store and clears expired deletion data on the next PassBook request.
+
+## 10. Troubleshooting
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |

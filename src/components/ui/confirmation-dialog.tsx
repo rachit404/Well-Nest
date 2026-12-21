@@ -4,12 +4,14 @@ import { useState, useTransition } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
+import type { ToastScope } from '@/components/ui/toast';
 
 type ConfirmationDialogProps = {
   triggerLabel: string;
   title: string;
   description: string;
   confirmLabel: string;
+  scope?: ToastScope;
   /** Resolves to an error message to display, or null on success. */
   onConfirm: () => Promise<string | null>;
 };
@@ -19,6 +21,7 @@ export function ConfirmationDialog({
   title,
   description,
   confirmLabel,
+  scope = 'global',
   onConfirm,
 }: ConfirmationDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -40,7 +43,7 @@ export function ConfirmationDialog({
         {triggerLabel}
       </Button>
       <Dialog open={isOpen} onClose={() => setIsOpen(false)} title={title} description={description}>
-        {error ? <Alert>{error}</Alert> : null}
+        {error ? <Alert scope={scope}>{error}</Alert> : null}
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={() => setIsOpen(false)} disabled={isPending}>
             Cancel

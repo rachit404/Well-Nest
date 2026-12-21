@@ -2,7 +2,7 @@ export const THEME_COOKIE = 'wellnest-theme';
 export const MODE_COOKIE = 'wellnest-mode';
 export const PREFERENCE_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
 
-export const THEMES = ['light', 'dark', 'midnight', 'aurora'] as const;
+export const THEMES = ['light', 'dark', 'midnight', 'aurora', 'ledger-light', 'ledger-dark'] as const;
 export const APP_MODES = ['standard', 'advanced'] as const;
 
 export type Theme = (typeof THEMES)[number];

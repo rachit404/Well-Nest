@@ -14,6 +14,13 @@ export class DatabaseNotConfiguredError extends Error {
   }
 }
 
+export class DatabaseUnavailableError extends Error {
+  constructor() {
+    super('MongoDB is temporarily unavailable. Check Atlas Network Access and cluster status.');
+    this.name = 'DatabaseUnavailableError';
+  }
+}
+
 type ConnectionCache = {
   connection: Mongoose | null;
   pending: Promise<Mongoose> | null;
@@ -43,6 +50,12 @@ export async function connectToDatabase(): Promise<Mongoose> {
     })
     .catch((error: unknown) => {
       cache.pending = null;
+      if (
+        error instanceof Error &&
+        ['MongoServerSelectionError', 'MongooseServerSelectionError'].includes(error.name)
+      ) {
+        throw new DatabaseUnavailableError();
+      }
       throw error;
     });
 

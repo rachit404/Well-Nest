@@ -23,12 +23,14 @@ Fill in `.env.development.local` as described in `docs/ENVIRONMENT_SETUP.md`. Le
 | `npm run start` | Serves the production build |
 | `npm run lint` | ESLint with the Next.js rules |
 | `npm run typecheck` | TypeScript in strict mode, no emit |
+| `npm test` | Run focused unit tests with Vitest |
 
 ## Checks before committing
 
 ```bash
 npm run typecheck
 npm run lint
+npm test
 npm run build
 ```
 

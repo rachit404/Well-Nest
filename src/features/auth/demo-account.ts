@@ -2,7 +2,8 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { DEFAULT_TIMEZONE } from '@/lib/config/preferences';
 import { seedDemoRecords } from '@/lib/placeholder/demo-data';
-import { getPlaceholderStore, isPlaceholderModeActive } from '@/lib/placeholder/store';
+import { getServerEnv } from '@/lib/config/env';
+import { getPlaceholderStore } from '@/lib/placeholder/store';
 import { hashPassword } from '@/lib/security/passwords';
 
 /**
@@ -14,6 +15,8 @@ export const DEMO_USERNAME = 'rachit';
 export const DEMO_PASSWORD = 'rachit123';
 
 export async function ensureDemoAccount(): Promise<void> {
+  const { MONGODB_URI } = getServerEnv();
+  if (MONGODB_URI !== undefined) return;
   const store = getPlaceholderStore();
   const exists = () => store.users.some((user) => user.username === DEMO_USERNAME);
   if (exists()) return;
@@ -32,9 +35,4 @@ export async function ensureDemoAccount(): Promise<void> {
     updatedAt: now,
   });
   seedDemoRecords(store, userId, DEFAULT_TIMEZONE, now);
-}
-
-/** Shown on the login page only while placeholder data is active. */
-export function getDemoCredentialsForDisplay(): { username: string; password: string } | null {
-  return isPlaceholderModeActive() ? { username: DEMO_USERNAME, password: DEMO_PASSWORD } : null;
 }

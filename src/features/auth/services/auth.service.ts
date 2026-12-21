@@ -32,18 +32,25 @@ export async function signUp(input: unknown): Promise<{ token: string; expiresAt
   await ensureDemoAccount();
 
   const passwordHash = await hashPassword(parsed.data.password);
-  if (userRepository.findByUsername(username)) throw new DomainError('That username is taken.');
+  if (await userRepository.findByUsername(username)) throw new DomainError('That username is taken.');
 
   const now = new Date();
   const userId = randomUUID();
-  userRepository.insert({
-    id: userId,
-    username,
-    passwordHash,
-    timezone: DEFAULT_TIMEZONE,
-    createdAt: now,
-    updatedAt: now,
-  });
+  try {
+    await userRepository.insert({
+      id: userId,
+      username,
+      passwordHash,
+      timezone: DEFAULT_TIMEZONE,
+      createdAt: now,
+      updatedAt: now,
+    });
+  } catch (error) {
+    if (typeof error === 'object' && error !== null && 'code' in error && error.code === 11000) {
+      throw new DomainError('That username is taken.');
+    }
+    throw error;
+  }
   return createSession(userId);
 }
 
@@ -60,7 +67,7 @@ export async function signIn(input: unknown): Promise<{ token: string; expiresAt
   }
 
   await ensureDemoAccount();
-  const user = userRepository.findByUsername(username);
+  const user = await userRepository.findByUsername(username);
   const passwordMatches = await verifyPassword(
     parsed.data.password,
     user?.passwordHash ?? (await getTimingDecoyHash()),
@@ -71,32 +78,39 @@ export async function signIn(input: unknown): Promise<{ token: string; expiresAt
   return createSession(user.id);
 }
 
-export function updateTimezone(userId: string, timezone: string): void {
+export async function updateTimezone(userId: string, timezone: string): Promise<void> {
   if (!(TIMEZONE_OPTIONS as readonly string[]).includes(timezone)) {
     throw new DomainError('Choose a timezone from the list.');
   }
-  userRepository.updateTimezone(userId, timezone);
+  return userRepository.updateTimezone(userId, timezone);
 }
 
 export async function updateUsername(userId: string, input: unknown): Promise<void> {
   const parsed = usernameUpdateSchema.safeParse(input);
   if (!parsed.success) throw new DomainError(firstIssueMessage(parsed.error));
-  const user = userRepository.findById(userId);
+  const user = await userRepository.findById(userId);
   if (!user || !(await verifyPassword(parsed.data.currentPassword, user.passwordHash))) {
     throw new DomainError('Current password is incorrect.');
   }
   const username = parsed.data.username.toLowerCase();
-  const existing = userRepository.findByUsername(username);
+  const existing = await userRepository.findByUsername(username);
   if (existing && existing.id !== userId) throw new DomainError('That username is already taken.');
-  userRepository.updateUsername(userId, username);
+  try {
+    await userRepository.updateUsername(userId, username);
+  } catch (error) {
+    if (typeof error === 'object' && error !== null && 'code' in error && error.code === 11000) {
+      throw new DomainError('That username is already taken.');
+    }
+    throw error;
+  }
 }
 
 export async function changePassword(userId: string, input: unknown): Promise<void> {
   const parsed = changePasswordSchema.safeParse(input);
   if (!parsed.success) throw new DomainError(firstIssueMessage(parsed.error));
-  const user = userRepository.findById(userId);
+  const user = await userRepository.findById(userId);
   if (!user || !(await verifyPassword(parsed.data.currentPassword, user.passwordHash))) {
     throw new DomainError('Current password is incorrect.');
   }
-  userRepository.updatePassword(userId, await hashPassword(parsed.data.newPassword));
+  await userRepository.updatePassword(userId, await hashPassword(parsed.data.newPassword));
 }

@@ -30,12 +30,15 @@
 /* Light is the default. The selected theme cookie adds a palette class to <html>. */
 :root {
   color-scheme: light;
+  font-size: 14px;
   --background: #f4f3ee;
   --surface: #fdfcf8;
   --foreground: #1c211f;
   --muted: #ecebe4;
   --muted-foreground: #5d645f;
   --border: #dcdcd3;
+  --scrollbar-track: #ecebe4;
+  --scrollbar-thumb: #b7beb8;
   --accent: #1f6f5c;
   --accent-foreground: #ffffff;
   --accent-soft: #d8ece5;
@@ -61,6 +64,8 @@
   --muted: #232e3e;
   --muted-foreground: #b4c0d0;
   --border: #344153;
+  --scrollbar-track: #181f2b;
+  --scrollbar-thumb: #526277;
   --accent: #59b8ff;
   --accent-foreground: #07121e;
   --accent-soft: #17334a;
@@ -86,6 +91,8 @@
   --muted: #1b2b47;
   --muted-foreground: #b2c4e3;
   --border: #304466;
+  --scrollbar-track: #111d33;
+  --scrollbar-thumb: #496185;
   --accent: #46d9ef;
   --accent-foreground: #042028;
   --accent-soft: #123849;
@@ -111,6 +118,8 @@
   --muted: #30283f;
   --muted-foreground: #c8bddb;
   --border: #443852;
+  --scrollbar-track: #211b30;
+  --scrollbar-thumb: #665779;
   --accent: #c7a6ff;
   --accent-foreground: #24163a;
   --accent-soft: #3a2b53;
@@ -126,6 +135,88 @@
   --info-soft: #263757;
   --violet: #d9b8ff;
   --violet-soft: #39294f;
+}
+
+.ledger-light {
+  color-scheme: light;
+  --background: #f3f6f7;
+  --surface: #ffffff;
+  --foreground: #172b33;
+  --muted: #e9eff1;
+  --muted-foreground: #52666d;
+  --border: #d5e0e3;
+  --scrollbar-track: #e9eff1;
+  --scrollbar-thumb: #aab9bd;
+  --accent: #0b6257;
+  --accent-foreground: #ffffff;
+  --accent-soft: #d9eee8;
+  --highlight: #9c671e;
+  --highlight-soft: #f4ead6;
+  --danger: #a72d35;
+  --danger-soft: #f7e0e1;
+  --success: #17684e;
+  --success-soft: #dcefe7;
+  --warning: #8a5a08;
+  --warning-soft: #f5ebd3;
+  --info: #285d8e;
+  --info-soft: #e0edf7;
+  --violet: #654993;
+  --violet-soft: #ece6f5;
+}
+
+.ledger-dark {
+  color-scheme: dark;
+  --background: #0c171c;
+  --surface: #14242a;
+  --foreground: #e5eef0;
+  --muted: #21363e;
+  --muted-foreground: #b2c2c6;
+  --border: #365058;
+  --scrollbar-track: #14242a;
+  --scrollbar-thumb: #536f77;
+  --accent: #62d1ae;
+  --accent-foreground: #0b231b;
+  --accent-soft: #1f463a;
+  --highlight: #e5b866;
+  --highlight-soft: #40351e;
+  --danger: #ff9a9f;
+  --danger-soft: #482a30;
+  --success: #81d8b0;
+  --success-soft: #1a3b31;
+  --warning: #f0c878;
+  --warning-soft: #40361f;
+  --info: #8ac8f3;
+  --info-soft: #20394c;
+  --violet: #d2b4f7;
+  --violet-soft: #372b4a;
+}
+
+* {
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-width: thin;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+
+*::-webkit-scrollbar-thumb {
+  border: 2px solid var(--scrollbar-track);
+  border-radius: 999px;
+  background-color: var(--scrollbar-thumb);
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--muted-foreground);
+}
+
+*::-webkit-scrollbar-corner {
+  background: var(--scrollbar-track);
 }
 
 @keyframes rise {
