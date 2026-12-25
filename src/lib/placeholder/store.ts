@@ -12,8 +12,8 @@ import type { PbAccountRecord, PbEntryRecord } from '@/features/pb/types/pb.type
 import { getServerEnv } from '@/lib/config/env';
 
 /**
- * Temporary in-memory storage for legacy modules without MongoDB repositories.
- * Data resets when the development server restarts.
+ * Development-only fallback used by every repository when MONGODB_URI is absent.
+ * Data resets when the development server restarts; production requires MongoDB.
  */
 export type PlaceholderStore = {
   users: UserRecord[];
@@ -35,7 +35,7 @@ export function isPlaceholderModeActive(): boolean {
 
 export function assertPlaceholderDataAvailable(): void {
   if (getServerEnv().NODE_ENV === 'production') {
-    throw new Error('Finance, tasks and wardrobe repositories must use MongoDB before production deployment.');
+    throw new Error('MONGODB_URI is required in production; in-memory storage is for local development only.');
   }
 }
 

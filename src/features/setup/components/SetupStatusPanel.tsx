@@ -19,7 +19,7 @@ function describeDatabase(database: DatabaseStatus): Omit<StatusRow, 'name'> {
     case 'connected':
       return {
         value: 'Connected',
-        detail: `PB statements and user accounts use ${database.databaseName}. Finance, tasks and wardrobe are still local-only.`,
+        detail: `User accounts, sessions, PassBook, finance, tasks and wardrobe use ${database.databaseName}.`,
         ready: true,
       };
     case 'unavailable':

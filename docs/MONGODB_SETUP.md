@@ -1,6 +1,6 @@
 # MongoDB Atlas setup
 
-WellNest uses MongoDB Atlas for user accounts, sessions and PB bank-statement data. Finance, tasks and wardrobe still use development-only in-memory storage and reset when the server restarts. You can run the app before the database exists: it stays in setup mode and shows that nothing is connected.
+WellNest uses MongoDB Atlas for user accounts, sessions, PassBook bank statements, finance, tasks, and wardrobe metadata. Without `MONGODB_URI`, local development uses an in-memory store that resets when the server restarts. You can run the app before the database exists: it stays in setup mode and shows that nothing is connected.
 
 ## 1. Create an Atlas account
 
