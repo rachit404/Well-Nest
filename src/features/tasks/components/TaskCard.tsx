@@ -34,10 +34,21 @@ type TaskCardProps = {
 
 export function TaskCard({ task, today, timezone }: TaskCardProps) {
   const isCompleted = task.status === 'completed';
-  const isOverdue = task.deadline !== null && task.deadline < today && !isCompleted;
+  const isClosed = isCompleted || task.status === 'cancelled';
+  const isOverdue = task.deadline !== null && task.deadline < today && !isClosed;
+  const isDueToday = task.deadline !== null && task.deadline === today && !isClosed;
 
   return (
-    <li className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5 transition-colors duration-200 hover:border-accent/40">
+    <li
+      className={cx(
+        'flex flex-col gap-4 rounded-xl border bg-surface p-5 transition-colors duration-200',
+        isOverdue
+          ? 'border-danger/50 shadow-[0_2px_10px_-2px_color-mix(in_srgb,var(--danger)_18%,transparent)] hover:border-danger/70'
+          : isDueToday
+            ? 'border-warning/45 hover:border-warning/70'
+            : 'border-border hover:border-accent/40',
+      )}
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -45,16 +56,34 @@ export function TaskCard({ task, today, timezone }: TaskCardProps) {
             <StatusBadge tone={STATUS_TONES[task.status]} icon={STATUS_ICONS[task.status]}>
               {TASK_STATUS_LABELS[task.status]}
             </StatusBadge>
+            {isOverdue && task.status !== 'delayed' ? (
+              <StatusBadge tone="danger" icon={TriangleAlert}>
+                Overdue
+              </StatusBadge>
+            ) : isDueToday ? (
+              <StatusBadge tone="warning" icon={CalendarClock}>
+                Due today
+              </StatusBadge>
+            ) : null}
           </div>
           {task.summary ? <p className="text-muted-foreground">{task.summary}</p> : null}
-          <p className={cx('flex items-center gap-1.5 text-sm', isOverdue ? 'font-medium text-danger' : 'text-muted-foreground')}>
+          <p
+            className={cx(
+              'flex items-center gap-1.5 text-sm',
+              isOverdue ? 'font-medium text-danger' : isDueToday ? 'font-medium text-warning' : 'text-muted-foreground',
+            )}
+          >
             {isOverdue ? (
               <TriangleAlert aria-hidden="true" className="size-4" />
             ) : (
               <CalendarClock aria-hidden="true" className="size-4" />
             )}
             {task.deadline
-              ? `${isOverdue ? 'Was due' : 'Due'} ${formatIsoDate(task.deadline)}`
+              ? isOverdue
+                ? `Was due ${formatIsoDate(task.deadline)}`
+                : isDueToday
+                  ? `Due today · ${formatIsoDate(task.deadline)}`
+                  : `Due ${formatIsoDate(task.deadline)}`
               : 'No deadline'}
           </p>
         </div>

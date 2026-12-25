@@ -6,10 +6,10 @@ import { requireUser } from '@/lib/auth/session';
 import { todayInTimeZone } from '@/lib/time/zoned-date';
 import * as taskService from '@/features/tasks/services/task.service';
 
-async function runTaskAction(task: (userId: string, today: string) => void): Promise<ActionResult> {
+async function runTaskAction(task: (userId: string, today: string) => Promise<void>): Promise<ActionResult> {
   const user = await requireUser();
   const today = todayInTimeZone(user.timezone);
-  const result = await runAction(async () => task(user.id, today));
+  const result = await runAction(() => task(user.id, today));
   if (result.ok) revalidatePath('/', 'layout');
   return result;
 }
@@ -32,4 +32,8 @@ export async function deleteTaskAction(taskId: string): Promise<ActionResult> {
 
 export async function completeSelectedTasksAction(taskIds: string[]): Promise<ActionResult> {
   return runTaskAction((userId, today) => taskService.completeTasks(userId, taskIds, today));
+}
+
+export async function deleteSelectedTasksAction(taskIds: string[]): Promise<ActionResult> {
+  return runTaskAction((userId) => taskService.deleteTasks(userId, taskIds));
 }

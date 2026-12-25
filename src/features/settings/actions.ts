@@ -9,9 +9,12 @@ import {
   APP_MODES,
   MODE_COOKIE,
   PREFERENCE_COOKIE_MAX_AGE_SECONDS,
+  TASK_VIEW_COOKIE,
+  TASK_VIEWS,
   THEME_COOKIE,
   THEMES,
   type AppMode,
+  type TaskView,
   type Theme,
 } from '@/lib/config/preferences';
 
@@ -33,6 +36,11 @@ export async function setThemeAction(theme: Theme): Promise<void> {
 export async function setModeAction(mode: AppMode): Promise<void> {
   if (!APP_MODES.includes(mode)) return;
   await setPreferenceCookie(MODE_COOKIE, mode);
+}
+
+export async function setTaskViewAction(view: TaskView): Promise<void> {
+  if (!TASK_VIEWS.includes(view)) return;
+  await setPreferenceCookie(TASK_VIEW_COOKIE, view);
 }
 
 export async function updateTimezoneAction(timezone: string): Promise<ActionResult> {
