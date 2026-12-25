@@ -28,7 +28,7 @@ function AddToGoalForm({ goalId, onClose }: AddToGoalFormProps) {
     formState: { errors },
   } = useForm<SavingsFormValues>({
     resolver: zodResolver(goalSavingsSchema),
-    defaultValues: { amount: '' },
+    defaultValues: { amount: '', note: '' },
   });
 
   const submit = (values: SavingsFormValues) => {
@@ -46,8 +46,11 @@ function AddToGoalForm({ goalId, onClose }: AddToGoalFormProps) {
   return (
     <form onSubmit={handleSubmit(submit)} noValidate className="flex flex-col gap-4">
       {serverError ? <Alert tone="error">{serverError}</Alert> : null}
-      <FormField id="savings-amount" label="Amount to add (rupees)" error={errors.amount?.message}>
-        <TextInput id="savings-amount" inputMode="decimal" placeholder="0.00" {...register('amount')} />
+      <FormField id={`savings-amount-${goalId}`} label="Amount to add (rupees)" error={errors.amount?.message}>
+        <TextInput id={`savings-amount-${goalId}`} inputMode="decimal" placeholder="0.00" {...register('amount')} />
+      </FormField>
+      <FormField id={`savings-note-${goalId}`} label="Note (optional)" error={errors.note?.message}>
+        <TextInput id={`savings-note-${goalId}`} placeholder="Monthly transfer" {...register('note')} />
       </FormField>
       <div className="flex justify-end gap-2">
         <Button variant="ghost" onClick={onClose}>

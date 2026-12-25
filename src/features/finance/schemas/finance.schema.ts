@@ -32,4 +32,5 @@ export const goalInputSchema = z.object({
 
 export const goalSavingsSchema = z.object({
   amount: amountText,
+  note: z.string().trim().max(120, 'Keep the note under 120 characters.').optional(),
 });

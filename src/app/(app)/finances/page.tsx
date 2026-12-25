@@ -39,16 +39,27 @@ export default async function FinancesPage({ searchParams }: FinancesPageProps) 
   const today = todayInTimeZone(user.timezone);
   const filters = parseTransactionFilters(await searchParams, today);
 
-  const accounts = listAccounts(user.id);
+  const [
+    accounts,
+    transactions,
+    summary,
+    previousSummary,
+    expenseCategories,
+    monthlyCashFlow,
+    importHistory,
+    goals,
+  ] = await Promise.all([
+    listAccounts(user.id),
+    listTransactions(user.id, filters),
+    getMonthSummary(user.id, filters.month),
+    getPreviousMonthSummary(user.id, filters.month),
+    getExpenseCategoryTotals(user.id, filters.month),
+    mode === 'advanced' ? getRecentMonthSummaries(user.id, filters.month) : Promise.resolve([]),
+    listTransactionImports(user.id),
+    listGoals(user.id),
+  ]);
   const accountOptions = accounts.map(({ id, name }) => ({ id, name }));
-  const transactions = listTransactions(user.id, filters);
   const visibleTransactions = mode === 'standard' ? transactions.slice(0, 5) : transactions;
-  const summary = getMonthSummary(user.id, filters.month);
-  const previousSummary = getPreviousMonthSummary(user.id, filters.month);
-  const expenseCategories = getExpenseCategoryTotals(user.id, filters.month);
-  const monthlyCashFlow = mode === 'advanced' ? getRecentMonthSummaries(user.id, filters.month) : [];
-  const importHistory = listTransactionImports(user.id);
-  const goals = listGoals(user.id);
   const totalBalancePaise = accounts.reduce((total, account) => total + account.balancePaise, 0);
 
   return (
@@ -101,8 +112,8 @@ export default async function FinancesPage({ searchParams }: FinancesPageProps) 
 
         <div className="flex min-w-0 flex-col gap-10">
           {mode === 'advanced' ? <ExpenseCategories categories={expenseCategories} /> : null}
-          {mode === 'advanced' ? <AccountsPanel accounts={accounts} /> : null}
-          <GoalsPanel goals={goals} />
+          <AccountsPanel accounts={accounts} compact={mode === 'standard'} />
+          <GoalsPanel goals={goals} timezone={user.timezone} />
         </div>
       </div>
 

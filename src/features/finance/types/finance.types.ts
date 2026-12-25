@@ -72,6 +72,13 @@ export type TransactionRecord = {
   updatedAt: Date;
 };
 
+export type GoalContribution = {
+  id: string;
+  amountPaise: number;
+  note: string;
+  addedAt: Date;
+};
+
 export type GoalRecord = {
   id: string;
   userId: string;
@@ -79,6 +86,7 @@ export type GoalRecord = {
   targetPaise: number;
   allocatedPaise: number;
   targetDate: string | null;
+  contributions?: GoalContribution[];
   createdAt: Date;
   updatedAt: Date;
 };
