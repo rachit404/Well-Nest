@@ -1,5 +1,6 @@
 import { LogOut } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { MobileTabBar } from '@/components/layout/app-nav';
 import { ModeSwitcher } from '@/components/layout/mode-switcher';
 import { SiteHeader } from '@/components/layout/site-header';
 import { logoutAction } from '@/features/auth/actions';
@@ -33,9 +34,10 @@ export function AppShell({ children, mode }: AppShellProps) {
         Skip to content
       </a>
       <SiteHeader controls={<ModeSwitcher mode={mode} />} signOut={signOut} />
-      <main id="main-content" tabIndex={-1} className="w-full flex-1 px-4 py-6 sm:px-5 lg:px-8">
+      <main id="main-content" tabIndex={-1} className="w-full flex-1 px-4 py-6 pb-24 sm:px-5 lg:px-8 lg:pb-6">
         {children}
       </main>
+      <MobileTabBar />
     </div>
   );
 }

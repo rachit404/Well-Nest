@@ -52,7 +52,7 @@ export function SiteHeader({ controls, signOut }: SiteHeaderProps) {
       className={cx(
         'sticky top-0 z-40 w-full border-b border-border/70 bg-background/65 backdrop-blur-xl backdrop-saturate-150',
         'transition-transform duration-300 ease-out motion-reduce:transition-none',
-        isHidden && '-translate-y-full',
+        isHidden && 'lg:-translate-y-full',
       )}
     >
       <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:px-5 lg:flex-nowrap lg:gap-x-5 lg:px-8">
@@ -65,7 +65,7 @@ export function SiteHeader({ controls, signOut }: SiteHeaderProps) {
           </span>
           <span className="text-base font-semibold tracking-tight">{APP_NAME}</span>
         </Link>
-        <div className="order-3 w-full min-w-0 lg:order-2 lg:flex lg:w-auto lg:flex-1 lg:justify-center">
+        <div className="order-3 hidden min-w-0 lg:order-2 lg:flex lg:w-auto lg:flex-1 lg:justify-center">
           <AppNav />
         </div>
         <div className="order-2 ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2 lg:order-3">

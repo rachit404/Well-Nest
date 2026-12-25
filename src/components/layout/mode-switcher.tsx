@@ -33,12 +33,14 @@ export function ModeSwitcher({ mode }: ModeSwitcherProps) {
                 await setModeAction(option);
               })
             }
+            title={MODE_LABELS[option]}
             className={cx(
-              'rounded px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+              'rounded px-2 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:px-3',
               isChecked ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground',
             )}
           >
-            {MODE_LABELS[option]}
+            <span className="sm:hidden">{option === 'standard' ? 'Std' : 'Adv'}</span>
+            <span className="hidden sm:inline">{MODE_LABELS[option]}</span>
           </button>
         );
       })}
