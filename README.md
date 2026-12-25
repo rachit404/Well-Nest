@@ -5,7 +5,7 @@ Settings provide four persistent color palettes; the Standard dashboard and Adva
 
 ## Status
 
-The dashboard, authentication, finance, task, wardrobe, and settings interfaces are implemented. Authentication and PassBook bank-statement data use MongoDB when configured; finance, tasks, and wardrobe still use clearly labeled in-memory sample records that reset when the development server restarts. V2 enhancements and scope are tracked in `V2.md`.
+The dashboard, authentication, finance, PassBook, task, wardrobe, and settings interfaces are implemented. Authentication and PassBook bank-statement data use MongoDB when configured; finance, tasks, and wardrobe still use clearly labeled in-memory sample records that reset when the development server restarts. V2 enhancements are tracked in `docs/V2.md`, and the active V3 roadmap is in `docs/plan-v3.md`.
 
 ## Quick start
 
@@ -29,4 +29,5 @@ Open http://localhost:3000. Without `MONGODB_URI`, the local preview uses sample
 | `docs/DEVELOPMENT.md` | Local workflow, scripts, checks |
 | `docs/ENVIRONMENT_SETUP.md` | Every environment variable and its behaviour |
 | `docs/MONGODB_SETUP.md` | Atlas setup and troubleshooting |
-| `V2.md` | Approved V2 enhancements and the V4 shopping boundary |
+| `docs/V2.md` | Approved V2 enhancements and the V4 shopping boundary |
+| `docs/plan-v3.md` | Active V3 context, gaps, enhancements, and batched execution plan |

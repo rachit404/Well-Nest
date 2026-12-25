@@ -36,11 +36,12 @@ docs/                  project documentation
 | Milestone | Scope | Status |
 | --- | --- | --- |
 | 1. Foundation | Scaffold, env validation, MongoDB connection and setup state, docs | Done |
-| 2. Design system and shell | Tokens, themes, AppShell, navigation, core components | Done |
-| 3. Authentication | Signup, login, logout, sessions, rate limiting | Planned |
-| 4. Finance | Accounts, transactions, transfers, savings, CSV import | Planned |
-| 5. Tasks | Card and list views, status rules, detail modal | Planned |
-| 6. Wardrobe | Uploads, grid, filters, manual outfits, optional AI | Planned |
-| 7. Dashboard and settings | Real-data dashboard, timezone and mode preferences | Planned |
+| 2. Design system and shell | Tokens, 6 themes, AppShell, navigation, core components | Done |
+| 3. Authentication | Signup, login, logout, sessions, rate limiting, MongoDB repository | Done |
+| 4. Finance | Accounts, transactions, transfers, savings, CSV import, reconciliation | In progress (in-memory; MongoDB migration in Batch 5) |
+| 5. Tasks | Card and list views, status rules, filters, bulk complete | In progress (in-memory; MongoDB migration in Batch 5) |
+| 6. Wardrobe | Uploads, grid, filters, manual outfits, favourites | In progress (in-memory; MongoDB migration in Batch 5) |
+| 7. PassBook | Multi-account statements, PDF + local OCR, overlap detection, TTL delete | Done (repository extraction planned in Batch 6) |
+| 8. Dashboard and settings | Real-data dashboard, 6 palettes, timezone, mode, JSON export | Done (UX & export upgrades tracked in `docs/plan-v3.md`) |
 
-Persistence layers are added per milestone, so the foundation can be reviewed before any data model is written.
+See `docs/plan-v3.md` for the active batched roadmap and remaining enhancements.
