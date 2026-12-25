@@ -1,31 +1,62 @@
+import {
+  listAccounts,
+  listAllTransactions,
+  listGoals,
+  listTransactionImports,
+} from '@/features/finance/services/finance.service';
+import { listPbAccounts, listPbEntries } from '@/features/pb/services/pb.service';
+import { listAllTasks } from '@/features/tasks/services/task.service';
+import { EMPTY_ITEM_FILTER } from '@/features/wardrobe/lib/filters';
+import { listItems, listOutfits } from '@/features/wardrobe/services/wardrobe.service';
 import { requireUser } from '@/lib/auth/session';
-import { getPlaceholderStore } from '@/lib/placeholder/store';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
   const user = await requireUser();
-  const store = getPlaceholderStore();
+  const [accounts, transactions, savingsGoals, tasks, wardrobeItems, outfits, transactionImports, pbAccounts, pbEntries] =
+    await Promise.all([
+      listAccounts(user.id),
+      listAllTransactions(user.id),
+      listGoals(user.id),
+      listAllTasks(user.id),
+      listItems(user.id, EMPTY_ITEM_FILTER),
+      listOutfits(user.id),
+      listTransactionImports(user.id),
+      listPbAccounts(user.id),
+      listPbEntries(user.id),
+    ]);
+
   const data = {
-    formatVersion: 1,
+    formatVersion: 2,
     exportedAt: new Date().toISOString(),
     account: {
       username: user.username,
       timezone: user.timezone,
     },
-    accounts: store.accounts
-      .filter((record) => record.userId === user.id)
-      .map(({ id, name, kind, openingBalancePaise, createdAt, updatedAt }) => ({
+    accounts: accounts.map(({ id, name, kind, openingBalancePaise, createdAt, updatedAt }) => ({
+      id,
+      name,
+      kind,
+      openingBalancePaise,
+      createdAt,
+      updatedAt,
+    })),
+    transactions: transactions.map(
+      ({
         id,
-        name,
-        kind,
-        openingBalancePaise,
+        type,
+        amountPaise,
+        occurredOn,
+        category,
+        accountId,
+        destinationAccountId,
+        paymentMethod,
+        description,
+        importBatchId,
         createdAt,
         updatedAt,
-      })),
-    transactions: store.transactions
-      .filter((record) => record.userId === user.id)
-      .map(({ id, type, amountPaise, occurredOn, category, accountId, destinationAccountId, paymentMethod, description, importBatchId, createdAt, updatedAt }) => ({
+      }) => ({
         id,
         type,
         amountPaise,
@@ -38,21 +69,20 @@ export async function GET() {
         importBatchId: importBatchId ?? null,
         createdAt,
         updatedAt,
-      })),
-    savingsGoals: store.goals
-      .filter((record) => record.userId === user.id)
-      .map(({ id, name, targetPaise, allocatedPaise, targetDate, createdAt, updatedAt }) => ({
-        id,
-        name,
-        targetPaise,
-        allocatedPaise,
-        targetDate,
-        createdAt,
-        updatedAt,
-      })),
-    tasks: store.tasks
-      .filter((record) => record.userId === user.id)
-      .map(({ id, name, summary, description, notes, deadline, status, statusSource, statusBeforeDelay, completedAt, createdAt, updatedAt }) => ({
+      }),
+    ),
+    savingsGoals: savingsGoals.map(({ id, name, targetPaise, allocatedPaise, targetDate, contributions, createdAt, updatedAt }) => ({
+      id,
+      name,
+      targetPaise,
+      allocatedPaise,
+      targetDate,
+      contributions: contributions ?? [],
+      createdAt,
+      updatedAt,
+    })),
+    tasks: tasks.map(
+      ({ id, name, summary, description, notes, deadline, status, statusSource, statusBeforeDelay, completedAt, createdAt, updatedAt }) => ({
         id,
         name,
         summary,
@@ -65,43 +95,87 @@ export async function GET() {
         completedAt,
         createdAt,
         updatedAt,
-      })),
-    wardrobeItems: store.clothingItems
-      .filter((record) => record.userId === user.id)
-      .map(({ id, name, category, colour, brand, size, occasion, season, photoKey, createdAt, updatedAt }) => ({
+      }),
+    ),
+    wardrobeItems: wardrobeItems.map(({ id, name, category, colour, brand, size, occasion, season, photoKey, createdAt, updatedAt }) => ({
+      id,
+      name,
+      category,
+      colour,
+      brand,
+      size,
+      occasion,
+      season,
+      hasPhoto: photoKey !== null,
+      createdAt,
+      updatedAt,
+    })),
+    outfits: outfits.map(({ id, name, itemIds, occasion, favourite, createdAt, updatedAt }) => ({
+      id,
+      name,
+      itemIds,
+      occasion,
+      favourite,
+      createdAt,
+      updatedAt,
+    })),
+    transactionImports: transactionImports.map(({ id, fileName, importedAt, rowsImported, rowsSkipped, duplicatesSkipped }) => ({
+      id,
+      fileName,
+      importedAt,
+      rowsImported,
+      rowsSkipped,
+      duplicatesSkipped,
+    })),
+    pbAccounts: pbAccounts.map(({ id, accountName, bankName, accountNumber, createdAt, updatedAt }) => ({
+      id,
+      accountName,
+      bankName,
+      accountNumber,
+      createdAt,
+      updatedAt,
+    })),
+    pbEntries: pbEntries.map(
+      ({
         id,
-        name,
-        category,
-        colour,
-        brand,
-        size,
-        occasion,
-        season,
-        hasPhoto: photoKey !== null,
+        accountId,
+        date,
+        chequeNo,
+        bankName,
+        particulars,
+        withdrawals,
+        deposits,
+        drCr,
+        balance,
+        amount,
+        tds,
+        netAmount,
+        sourceFileName,
+        sourcePage,
+        isOverlap,
         createdAt,
         updatedAt,
-      })),
-    outfits: store.outfits
-      .filter((record) => record.userId === user.id)
-      .map(({ id, name, itemIds, occasion, favourite, createdAt, updatedAt }) => ({
+      }) => ({
         id,
-        name,
-        itemIds,
-        occasion,
-        favourite,
+        accountId,
+        date,
+        chequeNo,
+        bankName,
+        particulars,
+        withdrawals,
+        deposits,
+        drCr,
+        balance,
+        amount,
+        tds,
+        netAmount,
+        sourceFileName,
+        sourcePage,
+        isOverlap,
         createdAt,
         updatedAt,
-      })),
-    transactionImports: store.transactionImports
-      .filter((record) => record.userId === user.id)
-      .map(({ id, fileName, importedAt, rowsImported, rowsSkipped, duplicatesSkipped }) => ({
-        id,
-        fileName,
-        importedAt,
-        rowsImported,
-        rowsSkipped,
-        duplicatesSkipped,
-      })),
+      }),
+    ),
   };
 
   return new Response(JSON.stringify(data, null, 2), {
