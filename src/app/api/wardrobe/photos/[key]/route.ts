@@ -9,7 +9,7 @@ export async function GET(_request: Request, { params }: PhotoRouteContext) {
   const user = await requireUser();
   const { key } = await params;
 
-  if (!isOwnedPhoto(user.id, key)) {
+  if (!(await isOwnedPhoto(user.id, key))) {
     return new NextResponse('Not found', { status: 404 });
   }
 

@@ -7,6 +7,7 @@ import { ItemDialog } from '@/features/wardrobe/components/ItemDialog';
 import { ItemFilters } from '@/features/wardrobe/components/ItemFilters';
 import { OutfitCard } from '@/features/wardrobe/components/OutfitCard';
 import { OutfitForm } from '@/features/wardrobe/components/OutfitForm';
+import { OutfitSuggester } from '@/features/wardrobe/components/OutfitSuggester';
 import { EMPTY_ITEM_FILTER, parseItemFilter, parseOutfitFilter } from '@/features/wardrobe/lib/filters';
 import { listItems, listOutfits } from '@/features/wardrobe/services/wardrobe.service';
 import { getDisplayPreferences } from '@/lib/preferences/display';
@@ -26,10 +27,12 @@ export default async function WardrobePage({ searchParams }: WardrobePageProps) 
   const filter = parseItemFilter(params);
   const outfitFilter = parseOutfitFilter(params);
 
-  const items = listItems(user.id, filter);
-  const allItems = listItems(user.id, EMPTY_ITEM_FILTER);
-  const outfits = listOutfits(user.id, outfitFilter);
-  const itemNameById = new Map(allItems.map((item) => [item.id, item.name]));
+  const [items, allItems, outfits] = await Promise.all([
+    listItems(user.id, filter),
+    listItems(user.id, EMPTY_ITEM_FILTER),
+    listOutfits(user.id, outfitFilter),
+  ]);
+  const itemById = new Map(allItems.map((item) => [item.id, item]));
 
   return (
     <div className="flex flex-col gap-12">
@@ -55,7 +58,7 @@ export default async function WardrobePage({ searchParams }: WardrobePageProps) 
         )}
       </section>
 
-      <section aria-labelledby="outfits-heading" className="flex flex-col gap-6">
+      <section id="outfits" aria-labelledby="outfits-heading" className="flex flex-col gap-6">
         <div className="flex flex-col gap-1">
           <h2 id="outfits-heading" className="text-xl font-medium">
             Outfits
@@ -65,7 +68,10 @@ export default async function WardrobePage({ searchParams }: WardrobePageProps) 
         {allItems.length === 0 ? (
           <EmptyState title="Add items first" description="An outfit needs at least one item from your wardrobe." />
         ) : (
-          <OutfitForm items={allItems.map((item) => ({ id: item.id, name: item.name }))} />
+          <>
+            <OutfitSuggester items={allItems} />
+            <OutfitForm items={allItems.map((item) => ({ id: item.id, name: item.name }))} />
+          </>
         )}
         {outfits.length === 0 ? (
           <EmptyState title="No outfits yet" description="Saved outfits appear here." />
@@ -75,7 +81,10 @@ export default async function WardrobePage({ searchParams }: WardrobePageProps) 
               <OutfitCard
                 key={outfit.id}
                 outfit={outfit}
-                itemNames={outfit.itemIds.map((id) => itemNameById.get(id)).filter((name): name is string => Boolean(name))}
+                includedItems={outfit.itemIds
+                  .map((id) => itemById.get(id))
+                  .filter((item): item is NonNullable<typeof item> => Boolean(item))
+                  .map(({ id, name, photoKey }) => ({ id, name, photoKey }))}
                 items={allItems.map((item) => ({ id: item.id, name: item.name }))}
               />
             ))}
