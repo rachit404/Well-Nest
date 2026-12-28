@@ -19,3 +19,16 @@
 coverage/
 npm-debug.log*
 .DS_Store
+
+# AI/Editor tool configurations (user-specific)
+/.agents/
+/.claude/
+/.codegraph/
+/.codex/
+/.cursor/
+/.gemini/
+/.vscode/
+.mcp.json
+opencode.jsonc
+skills-lock.json
+GEMINI.md
