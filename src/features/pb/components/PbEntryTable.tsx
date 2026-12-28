@@ -241,8 +241,8 @@ export function PbEntryTable({ entries, accounts, deletedAccounts, selectedAccou
                   <td className="px-3 py-2.5">{entry.chequeNo || '—'}</td>
                   <td className="px-3 py-2.5">{entry.bankName || '—'}</td>
                   <td className="max-w-64 truncate px-3 py-2.5" title={entry.particulars}>{entry.particulars || '—'}</td>
-                  <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{formatStatementAmount(entry.withdrawals)}</td>
-                  <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{formatStatementAmount(entry.deposits)}</td>
+                  <td className={`whitespace-nowrap px-3 py-2.5 tabular-nums ${entry.withdrawals > 0 ? 'text-danger' : 'text-muted-foreground'}`}>{formatStatementAmount(entry.withdrawals)}</td>
+                  <td className={`whitespace-nowrap px-3 py-2.5 tabular-nums ${entry.deposits > 0 ? 'text-success' : 'text-muted-foreground'}`}>{formatStatementAmount(entry.deposits)}</td>
                   <td className="px-3 py-2.5">{entry.drCr}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{formatStatementAmount(entry.balance)}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{formatStatementAmount(entry.amount)}</td>
@@ -257,8 +257,8 @@ export function PbEntryTable({ entries, accounts, deletedAccounts, selectedAccou
                 <td colSpan={4} className="px-3 py-3">
                   Totals · {tableFilteredEntries.length} matching rows
                 </td>
-                <td className="whitespace-nowrap px-3 py-3 tabular-nums">{formatStatementAmount(filteredTotals.withdrawals)}</td>
-                <td className="whitespace-nowrap px-3 py-3 tabular-nums">{formatStatementAmount(filteredTotals.deposits)}</td>
+                <td className={`whitespace-nowrap px-3 py-3 tabular-nums ${filteredTotals.withdrawals > 0 ? 'text-danger' : ''}`}>{formatStatementAmount(filteredTotals.withdrawals)}</td>
+                <td className={`whitespace-nowrap px-3 py-3 tabular-nums ${filteredTotals.deposits > 0 ? 'text-success' : ''}`}>{formatStatementAmount(filteredTotals.deposits)}</td>
                 <td className="px-3 py-3">—</td>
                 <td className="whitespace-nowrap px-3 py-3 tabular-nums">{latestBalance ? formatStatementAmount(latestBalance.balance) : '—'}</td>
                 <td className="whitespace-nowrap px-3 py-3 tabular-nums">{formatStatementAmount(filteredTotals.amount)}</td>
@@ -268,7 +268,7 @@ export function PbEntryTable({ entries, accounts, deletedAccounts, selectedAccou
               </tr>
               <tr>
                 <td colSpan={4} className="px-3 py-2 text-muted-foreground">Net cash flow · deposits minus withdrawals</td>
-                <td colSpan={2} className="whitespace-nowrap px-3 py-2 tabular-nums">
+                <td colSpan={2} className={`whitespace-nowrap px-3 py-2 tabular-nums ${filteredTotals.deposits - filteredTotals.withdrawals >= 0 ? 'text-success' : 'text-danger'}`}>
                   ₹{formatStatementAmount(filteredTotals.deposits - filteredTotals.withdrawals)}
                 </td>
                 <td colSpan={6} />
