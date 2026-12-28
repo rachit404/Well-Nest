@@ -29,7 +29,7 @@ export function PbUploadZone({ accountsCount, isPending, onSelectFile }: Props) 
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
       }}
       onDrop={handleDrop}
-      className={`group flex min-h-28 flex-col justify-center gap-2 rounded-xl border border-dashed p-3 transition-colors ${dragging ? 'border-accent bg-accent-soft' : 'border-border bg-surface hover:border-accent/60 hover:bg-muted/40'}`}
+      className={`group flex min-h-28 flex-col justify-center gap-2 rounded-xl border border-dotted p-3 transition-colors ${dragging ? 'border-accent bg-accent-soft' : 'border-border bg-surface hover:border-accent/60 hover:bg-muted/40'}`}
     >
       <input
         ref={inputRef}
