@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { FileSpreadsheet } from 'lucide-react';
+import { FileSpreadsheet, FileText } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { TextInput } from '@/components/ui/form-controls';
 
@@ -42,16 +42,28 @@ export function PbExportControls({ selectedAccountId, selectedAccountName }: Pro
           <p className="text-xs text-muted-foreground">
             {selectedAccountName ? `Exporting ${selectedAccountName}` : 'Exporting all accounts'}
           </p>
-          <a
-            href={`/api/pb/export?${exportParams.toString()}`}
-            download
-            aria-disabled={invalidExportDateRange}
-            tabIndex={invalidExportDateRange ? -1 : undefined}
-            className={`inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border bg-surface px-3 text-xs font-medium hover:bg-muted ${invalidExportDateRange ? 'pointer-events-none opacity-50' : ''}`}
-          >
-            <FileSpreadsheet aria-hidden="true" className="size-4" />
-            Export Excel
-          </a>
+          <div className="flex gap-2">
+            <a
+              href={`/api/pb/export?${exportParams.toString()}`}
+              download
+              aria-disabled={invalidExportDateRange}
+              tabIndex={invalidExportDateRange ? -1 : undefined}
+              className={`inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border bg-surface px-3 text-xs font-medium hover:bg-muted ${invalidExportDateRange ? 'pointer-events-none opacity-50' : ''}`}
+            >
+              <FileSpreadsheet aria-hidden="true" className="size-4" />
+              Excel
+            </a>
+            <a
+              href={`/api/pb/export?${exportParams.toString()}&format=csv`}
+              download
+              aria-disabled={invalidExportDateRange}
+              tabIndex={invalidExportDateRange ? -1 : undefined}
+              className={`inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border bg-surface px-3 text-xs font-medium hover:bg-muted ${invalidExportDateRange ? 'pointer-events-none opacity-50' : ''}`}
+            >
+              <FileText aria-hidden="true" className="size-4" />
+              CSV
+            </a>
+          </div>
         </div>
       </div>
       {invalidExportDateRange ? (
