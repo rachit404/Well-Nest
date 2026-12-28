@@ -9,6 +9,11 @@ export const pbAccountInputSchema = z.object({
   accountNumber: z.string().trim().max(40),
 });
 
+export const pbEntryIdsSchema = z
+  .array(z.string().trim().min(1).max(64))
+  .min(1, 'There are no statement entries to delete.')
+  .max(5000, 'Too many entries to delete at once. Narrow the filters and try again.');
+
 export const pbEntryInputSchema = z.object({
   accountId: z.string().min(1, 'Choose an account.'),
   date: z.string().refine(isValidIsoDate, 'Enter a valid date.'),

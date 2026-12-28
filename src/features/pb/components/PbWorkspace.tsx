@@ -9,23 +9,27 @@ import { PbAccountSettingsDialog } from '@/features/pb/components/PbAccountSetti
 import { PbEntryTable } from '@/features/pb/components/PbEntryTable';
 import { PbExportControls } from '@/features/pb/components/PbExportControls';
 import { PbSummaryCards } from '@/features/pb/components/PbSummaryCards';
-import { PbUploadZone } from '@/features/pb/components/PbUploadZone';
+import { PbUploadZone, type PbUploadFile } from '@/features/pb/components/PbUploadZone';
 import type { PbAccountRecord, PbEntryRecord, PbPdfPageDiagnostic } from '@/features/pb/types/pb.types';
 
 type Props = {
   accounts: PbAccountRecord[];
   deletedAccounts: PbAccountRecord[];
   entries: PbEntryRecord[];
+  /** Advanced mode unlocks the bulk-delete actions in the entries table. */
+  advanced: boolean;
 };
 
-export function PbWorkspace({ accounts = [], deletedAccounts = [], entries = [] }: Props) {
+export function PbWorkspace({ accounts = [], deletedAccounts = [], entries = [], advanced }: Props) {
   const router = useRouter();
   const initializedAccount = useRef(accounts.length > 0);
   const [selectedAccount, setSelectedAccount] = useState(accounts[0]?.id ?? '');
   const [message, setMessage] = useState<string | null>(null);
   const [messageWarning, setMessageWarning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [uploadedFiles, setUploadedFiles] = useState<PbUploadFile[]>([]);
   const [isPending, startTransition] = useTransition();
+  const uploadId = useRef(0);
 
   useEffect(() => {
     if (!initializedAccount.current && accounts[0]) {
@@ -40,49 +44,88 @@ export function PbWorkspace({ accounts = [], deletedAccounts = [], entries = [] 
   );
   const selected = accounts.find((account) => account.id === selectedAccount);
 
-  const upload = (file: File | undefined) => {
+  const updateUploadStatus = (id: number, status: PbUploadFile['status']) => {
+    setUploadedFiles((current) => current.map((file) => file.id === id ? { ...file, status } : file));
+  };
+
+  const upload = (files: File[]) => {
     setMessage(null);
     setMessageWarning(false);
     setError(null);
-    if (!file) return;
-    if (!file.name.toLowerCase().endsWith('.pdf') || file.size > 15 * 1024 * 1024) {
-      setError('Choose a PDF file smaller than 15 MB.');
-      return;
-    }
-    if (!selectedAccount) {
-      setError('Select or add a bank account first.');
-      return;
-    }
+    if (files.length === 0) return;
+
+    const queuedFiles = files.map((file) => ({
+      file,
+      id: ++uploadId.current,
+    }));
+    setUploadedFiles((current) => [
+      ...current,
+      ...queuedFiles.map(({ file, id }) => ({
+        id,
+        name: file.name,
+        size: file.size,
+        status: 'queued' as const,
+      })),
+    ].slice(-3));
+
     startTransition(async () => {
-      try {
-        const form = new FormData();
-        form.set('file', file);
-        form.set('accountId', selectedAccount);
-        const response = await fetch('/api/pb/import', { method: 'POST', body: form });
-        const result = await response.json() as
-          | { ok: true; imported: number; skipped: number; overlaps: number; needsOcr: boolean; ocrUsed: boolean; partialPages: number[]; pageDiagnostics?: PbPdfPageDiagnostic[] }
-          | { ok: false; error: string };
-        if (!response.ok || !result.ok) {
-          setError(result.ok ? 'The PDF could not be imported.' : result.error);
-          return;
+      const messages: string[] = [];
+      const failures: string[] = [];
+      let warning = false;
+      let refresh = false;
+
+      for (const { file, id } of queuedFiles) {
+        if (!file.name.toLowerCase().endsWith('.pdf') || file.size > 15 * 1024 * 1024) {
+          updateUploadStatus(id, 'failed');
+          failures.push(`${file.name}: choose a PDF smaller than 15 MB.`);
+          continue;
         }
-        const noMappedRows = result.ocrUsed && result.imported === 0 && result.skipped === 0;
-        const partialPagesMessage = result.partialPages.length > 0
-          ? `Review unmapped pages: ${result.partialPages.map((pageNumber) => {
-            const page = result.pageDiagnostics?.find((diagnostic) => diagnostic.pageNumber === pageNumber);
-            return page
-              ? `${pageNumber} (${page.dateCandidates} date matches, ${page.mappedRows} rows, ${page.ocrRows} OCR rows; ${page.headerColumns}/${page.layoutColumns} header/layout columns)`
-              : String(pageNumber);
-          }).join('; ')}. `
-          : '';
-        setMessage(noMappedRows
-          ? `OCR completed, but no transaction rows could be mapped from ${file.name}. Check the scan quality or add entries manually.`
-          : `${partialPagesMessage}${result.ocrUsed ? 'OCR completed. ' : ''}Imported ${result.imported} row${result.imported === 1 ? '' : 's'}; skipped ${result.skipped} repeated row${result.skipped === 1 ? '' : 's'}. ${result.overlaps} overlapping entr${result.overlaps === 1 ? 'y' : 'ies'} flagged.`);
-        setMessageWarning(noMappedRows || result.partialPages.length > 0);
-        router.refresh();
-      } catch {
-        setError('The upload failed. Check your connection and try again.');
+        if (!selectedAccount) {
+          updateUploadStatus(id, 'failed');
+          failures.push('Select or add a bank account first.');
+          continue;
+        }
+
+        updateUploadStatus(id, 'uploading');
+        try {
+          const form = new FormData();
+          form.set('file', file);
+          form.set('accountId', selectedAccount);
+          const response = await fetch('/api/pb/import', { method: 'POST', body: form });
+          const result = await response.json() as
+            | { ok: true; imported: number; skipped: number; overlaps: number; needsOcr: boolean; ocrUsed: boolean; partialPages: number[]; pageDiagnostics?: PbPdfPageDiagnostic[] }
+            | { ok: false; error: string };
+          if (!response.ok || !result.ok) {
+            updateUploadStatus(id, 'failed');
+            failures.push(`${file.name}: ${result.ok ? 'the PDF could not be imported.' : result.error}`);
+            continue;
+          }
+
+          updateUploadStatus(id, 'complete');
+          refresh = true;
+          const noMappedRows = result.ocrUsed && result.imported === 0 && result.skipped === 0;
+          const partialPagesMessage = result.partialPages.length > 0
+            ? `Review unmapped pages: ${result.partialPages.map((pageNumber) => {
+              const page = result.pageDiagnostics?.find((diagnostic) => diagnostic.pageNumber === pageNumber);
+              return page
+                ? `${pageNumber} (${page.dateCandidates} date matches, ${page.mappedRows} rows, ${page.ocrRows} OCR rows; ${page.headerColumns}/${page.layoutColumns} header/layout columns)`
+                : String(pageNumber);
+            }).join('; ')}. `
+            : '';
+          messages.push(noMappedRows
+            ? `OCR completed, but no transaction rows could be mapped from ${file.name}. Check the scan quality or add entries manually.`
+            : `${file.name}: ${partialPagesMessage}${result.ocrUsed ? 'OCR completed. ' : ''}Imported ${result.imported} row${result.imported === 1 ? '' : 's'}; skipped ${result.skipped} repeated row${result.skipped === 1 ? '' : 's'}. ${result.overlaps} overlapping entr${result.overlaps === 1 ? 'y' : 'ies'} flagged.`);
+          warning ||= noMappedRows || result.partialPages.length > 0;
+        } catch {
+          updateUploadStatus(id, 'failed');
+          failures.push(`${file.name}: upload failed. Check your connection and try again.`);
+        }
       }
+
+      setMessage(messages.length > 0 ? messages.join(' ') : null);
+      setMessageWarning(warning);
+      setError(failures.length > 0 ? failures.join(' ') : null);
+      if (refresh) router.refresh();
     });
   };
 
@@ -128,7 +171,7 @@ export function PbWorkspace({ accounts = [], deletedAccounts = [], entries = [] 
 
       <section aria-label="Statement summary and PDF upload" className="grid gap-3 lg:grid-cols-[minmax(0,2.1fr)_minmax(15rem,1fr)]">
         <PbSummaryCards entries={accountEntries} />
-        <PbUploadZone accountsCount={accounts.length} isPending={isPending} onSelectFile={upload} />
+        <PbUploadZone accountsCount={accounts.length} isPending={isPending} files={uploadedFiles} onSelectFiles={upload} />
       </section>
 
       {error ? <Alert tone="error" scope="pb">{error}</Alert> : null}
@@ -140,6 +183,7 @@ export function PbWorkspace({ accounts = [], deletedAccounts = [], entries = [] 
         deletedAccounts={deletedAccounts}
         selectedAccountId={selectedAccount}
         onAccountChange={setSelectedAccount}
+        advanced={advanced}
       />
     </div>
   );

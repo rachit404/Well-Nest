@@ -6,8 +6,11 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { SelectInput, TextInput } from '@/components/ui/form-controls';
 import { PbAccountSettingsDialog } from '@/features/pb/components/PbAccountSettingsDialog';
+import { PbBulkDeleteDialog } from '@/features/pb/components/PbBulkDeleteDialog';
 import { PbEntryDialog } from '@/features/pb/components/PbEntryDialog';
 import { formatStatementAmount } from '@/features/pb/lib/format';
+import { DeleteRecordButton } from '@/components/records/delete-record-button';
+import { deletePbEntryAction } from '@/features/pb/actions';
 import type { PbAccountRecord, PbEntryRecord } from '@/features/pb/types/pb.types';
 
 type SortKey =
@@ -29,12 +32,14 @@ type Props = {
   deletedAccounts: PbAccountRecord[];
   selectedAccountId: string;
   onAccountChange: (accountId: string) => void;
+  /** Advanced mode unlocks the bulk-delete actions. */
+  advanced: boolean;
 };
 
 const pageSizeOptions = [10, 25, 50, 100];
 
 /** Filterable, sortable, paginated statement-entry table for the selected account. */
-export function PbEntryTable({ entries, accounts, deletedAccounts, selectedAccountId, onAccountChange }: Props) {
+export function PbEntryTable({ entries, accounts, deletedAccounts, selectedAccountId, onAccountChange, advanced }: Props) {
   const [tableFromDate, setTableFromDate] = useState('');
   const [tableToDate, setTableToDate] = useState('');
   const [tableSearch, setTableSearch] = useState('');
@@ -122,7 +127,12 @@ export function PbEntryTable({ entries, accounts, deletedAccounts, selectedAccou
           <h2 id="pb-entries-heading" className="text-base font-semibold tracking-tight">Statement entries</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">Edit any row to correct a statement reading.</p>
         </div>
-        {accounts.length > 0 ? <PbEntryDialog accounts={accounts} defaultAccountId={selectedAccountId || undefined} /> : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {advanced && entries.length > 0 ? (
+            <PbBulkDeleteDialog count={entries.length} triggerLabel="Delete all entries" />
+          ) : null}
+          {accounts.length > 0 ? <PbEntryDialog accounts={accounts} defaultAccountId={selectedAccountId || undefined} /> : null}
+        </div>
       </div>
 
       <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-3 sm:p-4">
@@ -167,20 +177,29 @@ export function PbEntryTable({ entries, accounts, deletedAccounts, selectedAccou
             </p>
             {invalidDateRange ? <Alert tone="warning" scope="pb">From date must be on or before the to date.</Alert> : null}
           </div>
-          {(tableSearch || tableFromDate || tableToDate) ? (
-            <button
-              type="button"
-              className="text-xs font-medium text-accent hover:underline"
-              onClick={() => {
-                setTableSearch('');
-                setTableFromDate('');
-                setTableToDate('');
-                setCurrentPage(1);
-              }}
-            >
-              Clear table filters
-            </button>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-3">
+            {(tableSearch || tableFromDate || tableToDate) ? (
+              <button
+                type="button"
+                className="cursor-pointer text-xs font-medium text-accent hover:underline"
+                onClick={() => {
+                  setTableSearch('');
+                  setTableFromDate('');
+                  setTableToDate('');
+                  setCurrentPage(1);
+                }}
+              >
+                Clear table filters
+              </button>
+            ) : null}
+            {advanced && !invalidDateRange && tableFilteredEntries.length > 0 ? (
+              <PbBulkDeleteDialog
+                entryIds={tableFilteredEntries.map((entry) => entry.id)}
+                count={tableFilteredEntries.length}
+                triggerLabel="Delete filtered rows"
+              />
+            ) : null}
+          </div>
         </div>
       </div>
 
@@ -233,7 +252,7 @@ export function PbEntryTable({ entries, accounts, deletedAccounts, selectedAccou
             </thead>
             <tbody className="divide-y divide-border">
               {pageEntries.map((entry) => (
-                <tr key={entry.id} className={entry.isOverlap ? 'bg-warning-soft/60' : 'hover:bg-muted/30'}>
+                <tr key={entry.id} className={`group ${entry.isOverlap ? 'bg-warning-soft/60' : 'hover:bg-muted/30'}`}>
                   <td className="whitespace-nowrap px-3 py-2.5">
                     {entry.date}
                     {entry.isOverlap ? <span className="ml-1.5 rounded-full bg-warning-soft px-1.5 py-0.5 text-[10px] font-medium text-warning">Overlap</span> : null}
@@ -248,7 +267,12 @@ export function PbEntryTable({ entries, accounts, deletedAccounts, selectedAccou
                   <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{formatStatementAmount(entry.amount)}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{formatStatementAmount(entry.tds)}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{formatStatementAmount(entry.netAmount)}</td>
-                  <td className="px-3 py-1.5"><PbEntryDialog accounts={accounts} entry={entry} defaultAccountId={selectedAccountId} /></td>
+                  <td className="px-3 py-1.5">
+                    <div className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <PbEntryDialog accounts={accounts} entry={entry} defaultAccountId={selectedAccountId} />
+                      {advanced && <DeleteRecordButton id={entry.id} recordLabel="entry" deleteAction={deletePbEntryAction} scope="pb" />}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -322,7 +346,7 @@ function SortableHeader({
       <button
         type="button"
         onClick={() => onSort(column)}
-        className="inline-flex items-center gap-1.5 rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className="inline-flex cursor-pointer items-center gap-1.5 rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         {label}
         <SortIcon aria-hidden="true" className="size-3.5" />

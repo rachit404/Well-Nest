@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
 import { getServerEnv } from '@/lib/config/env';
 import { DomainError } from '@/lib/errors/domain-error';
-import { pbAccountInputSchema, pbEntryInputSchema } from '@/features/pb/schemas/pb.schema';
+import { pbAccountInputSchema, pbEntryIdsSchema, pbEntryInputSchema } from '@/features/pb/schemas/pb.schema';
 import type { PbAccountRecord, PbEntryInput, PbEntryRecord, PbPdfPageDiagnostic } from '@/features/pb/types/pb.types';
 import { pbRepository } from '@/features/pb/repositories/pb.repository';
 import {
@@ -85,6 +85,23 @@ export async function updatePbEntry(userId: string, entryId: string, input: unkn
 export async function deletePbEntry(userId: string, entryId: string): Promise<void> {
   await pbRepository.deleteEntry(userId, entryId);
   await refreshPbOverlaps(userId);
+}
+
+/** Deletes every entry the caller selected (the rows currently matching the table filters). */
+export async function deletePbEntries(userId: string, input: unknown): Promise<number> {
+  const entryIds = validate(pbEntryIdsSchema, input);
+  const deleted = await pbRepository.deleteEntries(userId, entryIds);
+  if (deleted === 0) throw new DomainError('Those statement entries were already removed.');
+  await refreshPbOverlaps(userId);
+  return deleted;
+}
+
+/** Clears the whole PassBook for the caller, across every bank account. */
+export async function deleteAllPbEntries(userId: string): Promise<number> {
+  const deleted = await pbRepository.deleteAllEntries(userId);
+  if (deleted === 0) throw new DomainError('There are no statement entries to delete.');
+  await refreshPbOverlaps(userId);
+  return deleted;
 }
 
 export async function refreshPbOverlaps(userId: string): Promise<void> {

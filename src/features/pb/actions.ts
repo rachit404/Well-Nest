@@ -37,3 +37,11 @@ export async function updatePbEntryAction(entryId: string, input: unknown): Prom
 export async function deletePbEntryAction(entryId: string): Promise<ActionResult> {
   return runPbAction((userId) => pbService.deletePbEntry(userId, entryId));
 }
+
+export async function deletePbEntriesAction(entryIds: unknown): Promise<ActionResult> {
+  return runPbAction((userId) => pbService.deletePbEntries(userId, entryIds));
+}
+
+export async function deleteAllPbEntriesAction(): Promise<ActionResult> {
+  return runPbAction((userId) => pbService.deleteAllPbEntries(userId));
+}

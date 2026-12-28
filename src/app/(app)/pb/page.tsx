@@ -3,6 +3,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { PbWorkspace } from '@/features/pb/components/PbWorkspace';
 import { listDeletedPbAccounts, listPbAccounts, listPbEntries } from '@/features/pb/services/pb.service';
 import { requireUser } from '@/lib/auth/session';
+import { getDisplayPreferences } from '@/lib/preferences/display';
 
 export const metadata: Metadata = {
   title: 'PassBook',
@@ -10,6 +11,7 @@ export const metadata: Metadata = {
 
 export default async function PbPage() {
   const user = await requireUser();
+  const { mode } = await getDisplayPreferences();
   const [accounts, deletedAccounts, entries] = await Promise.all([
     listPbAccounts(user.id),
     listDeletedPbAccounts(user.id),
@@ -23,7 +25,12 @@ export default async function PbPage() {
         description="Upload and manage bank statement entries across multiple bank accounts."
         descriptionMode="hover"
       />
-      <PbWorkspace accounts={accounts} deletedAccounts={deletedAccounts} entries={entries} />
+      <PbWorkspace
+        accounts={accounts}
+        deletedAccounts={deletedAccounts}
+        entries={entries}
+        advanced={mode === 'advanced'}
+      />
     </div>
   );
 }

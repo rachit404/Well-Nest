@@ -235,6 +235,39 @@ export const pbRepository = {
     await entryModel.deleteOne({ _id: entryId, userId });
   },
 
+  /** Hard-deletes the given entries that belong to the user; returns how many rows were removed. */
+  async deleteEntries(userId: string, entryIds: string[]): Promise<number> {
+    if (entryIds.length === 0) return 0;
+    if (!isMongoMode()) {
+      const store = getPlaceholderStore();
+      const ids = new Set(entryIds);
+      const before = store.pbEntries.length;
+      store.pbEntries = store.pbEntries.filter((entry) => entry.userId !== userId || !ids.has(entry.id));
+      return before - store.pbEntries.length;
+    }
+    await connectToDatabase();
+    const { entryModel } = getModels();
+    // Placeholder ids are UUIDs, so drop anything Mongoose could not cast to an ObjectId.
+    const objectIds = entryIds.filter((id) => mongoose.Types.ObjectId.isValid(id));
+    if (objectIds.length === 0) return 0;
+    const result = await entryModel.deleteMany({ userId, _id: { $in: objectIds } });
+    return result.deletedCount ?? 0;
+  },
+
+  /** Hard-deletes every entry the user owns, across all accounts. */
+  async deleteAllEntries(userId: string): Promise<number> {
+    if (!isMongoMode()) {
+      const store = getPlaceholderStore();
+      const before = store.pbEntries.length;
+      store.pbEntries = store.pbEntries.filter((entry) => entry.userId !== userId);
+      return before - store.pbEntries.length;
+    }
+    await connectToDatabase();
+    const { entryModel } = getModels();
+    const result = await entryModel.deleteMany({ userId });
+    return result.deletedCount ?? 0;
+  },
+
   async setOverlapFlags(userId: string, flags: { id: string; isOverlap: boolean }[]): Promise<void> {
     if (!isMongoMode()) {
       const entries = getPlaceholderStore().pbEntries;

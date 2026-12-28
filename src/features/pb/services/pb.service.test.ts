@@ -11,6 +11,8 @@ vi.mock('@/features/pb/services/local-ocr.service', () => ({
 }));
 
 import {
+  deleteAllPbEntries,
+  deletePbEntries,
   importPbPdf,
   listDeletedPbAccounts,
   listPbAccounts,
@@ -313,6 +315,67 @@ describe('importPbPdf', () => {
       expect(await listPbAccounts('retained-user')).toHaveLength(0);
       expect(await listPbEntries('retained-user')).toHaveLength(0);
       expect(store.pbEntries).toHaveLength(0);
+    });
+  });
+
+  describe('bulk entry deletion', () => {
+    const store = getPlaceholderStore();
+
+    const seededEntry = (id: string, userId: string, accountId: string) => ({
+      id,
+      userId,
+      accountId,
+      date: '2025-03-14',
+      chequeNo: '',
+      bankName: 'Indian Bank',
+      particulars: `Seeded ${id}`,
+      withdrawals: 100,
+      deposits: 0,
+      drCr: 'DR' as const,
+      balance: 900,
+      amount: 100,
+      tds: 0,
+      netAmount: 100,
+      sourceFileName: null,
+      sourcePage: null,
+      duplicateKey: id,
+      isOverlap: false,
+      createdAt: new Date('2025-01-01T00:00:00.000Z'),
+      updatedAt: new Date('2025-01-01T00:00:00.000Z'),
+    });
+
+    beforeEach(() => {
+      store.pbAccounts = [];
+      store.pbEntries = [
+        seededEntry('bulk-1', 'bulk-user', 'bulk-account'),
+        seededEntry('bulk-2', 'bulk-user', 'bulk-account'),
+        seededEntry('bulk-3', 'bulk-user', 'bulk-account'),
+        seededEntry('other-user-entry', 'other-user', 'bulk-account'),
+      ];
+    });
+
+    it('deletes only the requested filtered rows that belong to the user', async () => {
+      const deleted = await deletePbEntries('bulk-user', ['bulk-1', 'bulk-3']);
+
+      expect(deleted).toBe(2);
+      expect(store.pbEntries.map((entry) => entry.id)).toEqual(['bulk-2', 'other-user-entry']);
+    });
+
+    it('refuses an empty filtered selection', async () => {
+      await expect(deletePbEntries('bulk-user', [])).rejects.toThrow(/no statement entries/i);
+      expect(store.pbEntries).toHaveLength(4);
+    });
+
+    it('clears every entry the user owns across accounts when deleting all', async () => {
+      const deleted = await deleteAllPbEntries('bulk-user');
+
+      expect(deleted).toBe(3);
+      expect(store.pbEntries.map((entry) => entry.id)).toEqual(['other-user-entry']);
+    });
+
+    it('reports nothing to delete when the user has no entries', async () => {
+      await deleteAllPbEntries('bulk-user');
+      await expect(deleteAllPbEntries('bulk-user')).rejects.toThrow(/no statement entries/i);
     });
   });
 });
