@@ -248,7 +248,7 @@ export function PbEntryTable({ entries, accounts, deletedAccounts, selectedAccou
                 <SortableHeader label="AMOUNT" column="amount" activeColumn={sortKey} direction={sortDirection} onSort={sortBy} />
                 <SortableHeader label="TDS" column="tds" activeColumn={sortKey} direction={sortDirection} onSort={sortBy} />
                 <SortableHeader label="Net Amt" column="netAmount" activeColumn={sortKey} direction={sortDirection} onSort={sortBy} />
-                <th scope="col" className="px-3 py-2.5 font-semibold" aria-label="Actions" />
+                {advanced && <th scope="col" className="px-3 py-2.5 font-semibold">Actions</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -268,12 +268,14 @@ export function PbEntryTable({ entries, accounts, deletedAccounts, selectedAccou
                   <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{formatStatementAmount(entry.amount)}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{formatStatementAmount(entry.tds)}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{formatStatementAmount(entry.netAmount)}</td>
-                  <td className="px-3 py-1.5">
-                    <div className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <PbEntryDialog accounts={accounts} entry={entry} defaultAccountId={selectedAccountId} />
-                      {advanced && <EntryDeleteButton entry={entry} />}
-                    </div>
-                  </td>
+                  {advanced && (
+                    <td className="px-3 py-1.5">
+                      <div className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <PbEntryDialog accounts={accounts} entry={entry} defaultAccountId={selectedAccountId} />
+                        <EntryDeleteButton entry={entry} />
+                      </div>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -289,14 +291,14 @@ export function PbEntryTable({ entries, accounts, deletedAccounts, selectedAccou
                 <td className="whitespace-nowrap px-3 py-3 tabular-nums">{formatStatementAmount(filteredTotals.amount)}</td>
                 <td className="whitespace-nowrap px-3 py-3 tabular-nums">{formatStatementAmount(filteredTotals.tds)}</td>
                 <td className="whitespace-nowrap px-3 py-3 tabular-nums">{formatStatementAmount(filteredTotals.netAmount)}</td>
-                <td />
+                {advanced && <td />}
               </tr>
               <tr>
                 <td colSpan={4} className="px-3 py-2 text-muted-foreground">Net cash flow · deposits minus withdrawals</td>
                 <td colSpan={2} className={`whitespace-nowrap px-3 py-2 tabular-nums ${filteredTotals.deposits - filteredTotals.withdrawals >= 0 ? 'text-success' : 'text-danger'}`}>
                   ₹{formatStatementAmount(filteredTotals.deposits - filteredTotals.withdrawals)}
                 </td>
-                <td colSpan={6} />
+                <td colSpan={advanced ? 6 : 5} />
               </tr>
             </tfoot>
           </table>
