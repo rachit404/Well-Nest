@@ -20,6 +20,9 @@ coverage/
 npm-debug.log*
 .DS_Store
 
+# Docs (local only)
+/docs/
+
 # AI/Editor tool configurations (user-specific)
 /.agents/
 /.claude/
