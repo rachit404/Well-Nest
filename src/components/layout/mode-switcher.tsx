@@ -35,7 +35,7 @@ export function ModeSwitcher({ mode }: ModeSwitcherProps) {
             }
             title={MODE_LABELS[option]}
             className={cx(
-              'rounded px-2 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:px-3',
+              'cursor-pointer rounded px-2 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60 sm:px-3',
               isChecked ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground',
             )}
           >

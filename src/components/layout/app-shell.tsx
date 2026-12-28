@@ -18,7 +18,7 @@ export function AppShell({ children, mode }: AppShellProps) {
         type="submit"
         aria-label="Sign out"
         title="Sign out"
-        className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors duration-200 hover:bg-danger-soft hover:text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className="flex size-9 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors duration-200 hover:bg-danger-soft hover:text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         <LogOut aria-hidden="true" className="size-4" />
       </button>
