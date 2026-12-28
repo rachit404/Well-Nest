@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { aggregatePbChartEntries, filterPbChartEntries } from '@/features/pb/lib/pb-chart';
+import {
+  aggregatePbChartEntries,
+  filterPbChartEntries,
+  splitPbChartLineSegments,
+} from '@/features/pb/lib/pb-chart';
 import type { PbEntryRecord } from '@/features/pb/types/pb.types';
 
 function entry(date: string, deposits: number, withdrawals: number, balance: number): PbEntryRecord {
@@ -71,6 +75,16 @@ describe('PassBook chart data', () => {
     expect(filterPbChartEntries(monthlyEntries, '12m').map(({ date }) => date)).toEqual([
       '2024-04-01',
       '2025-03-30',
+    ]);
+  });
+
+  it('splits the net-flow line where it crosses zero', () => {
+    expect(splitPbChartLineSegments([
+      { x: 0, y: 30, net: 10 },
+      { x: 10, y: 50, net: -10 },
+    ])).toEqual([
+      { key: '1-from', positive: true, x1: 0, y1: 30, x2: 5, y2: 40 },
+      { key: '1-to', positive: false, x1: 5, y1: 40, x2: 10, y2: 50 },
     ]);
   });
 });

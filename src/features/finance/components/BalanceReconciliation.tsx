@@ -87,7 +87,7 @@ export function BalanceReconciliation({ accounts }: BalanceReconciliationProps) 
           </div>
           <button
             type="button"
-            className="self-start rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="cursor-pointer self-start rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed"
             disabled={statementPaise === null || !account || !statementDate || isPending}
             onClick={compareBalances}
           >

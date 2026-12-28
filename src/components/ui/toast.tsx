@@ -107,7 +107,7 @@ export function ToastViewport({ scope }: { scope: ToastScope }) {
               type="button"
               aria-label="Dismiss notification"
               onClick={() => dismiss(item.id)}
-              className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="cursor-pointer rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
             >
               <X aria-hidden="true" className="size-4" />
             </button>

@@ -1,15 +1,16 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown, Files, Search } from 'lucide-react';
+import { useMemo, useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
+import { ArrowDown, ArrowUp, ArrowUpDown, Files, Search, Trash2 } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { Dialog } from '@/components/ui/dialog';
 import { SelectInput, TextInput } from '@/components/ui/form-controls';
 import { PbAccountSettingsDialog } from '@/features/pb/components/PbAccountSettingsDialog';
 import { PbBulkDeleteDialog } from '@/features/pb/components/PbBulkDeleteDialog';
 import { PbEntryDialog } from '@/features/pb/components/PbEntryDialog';
 import { formatStatementAmount } from '@/features/pb/lib/format';
-import { DeleteRecordButton } from '@/components/records/delete-record-button';
 import { deletePbEntryAction } from '@/features/pb/actions';
 import type { PbAccountRecord, PbEntryRecord } from '@/features/pb/types/pb.types';
 
@@ -270,7 +271,7 @@ export function PbEntryTable({ entries, accounts, deletedAccounts, selectedAccou
                   <td className="px-3 py-1.5">
                     <div className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
                       <PbEntryDialog accounts={accounts} entry={entry} defaultAccountId={selectedAccountId} />
-                      {advanced && <DeleteRecordButton id={entry.id} recordLabel="entry" deleteAction={deletePbEntryAction} scope="pb" />}
+                      {advanced && <EntryDeleteButton entry={entry} />}
                     </div>
                   </td>
                 </tr>
@@ -318,6 +319,52 @@ export function PbEntryTable({ entries, accounts, deletedAccounts, selectedAccou
         </div>
       ) : null}
     </section>
+  );
+}
+
+function EntryDeleteButton({ entry }: { entry: PbEntryRecord }) {
+  const router = useRouter();
+  const [isOpen, setIsOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  const handleDelete = () => {
+    setError(null);
+    startTransition(async () => {
+      const result = await deletePbEntryAction(entry.id);
+      if (result.ok) {
+        setIsOpen(false);
+        router.refresh();
+      } else {
+        setError(result.error);
+      }
+    });
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        aria-label={`Delete entry${entry.particulars ? `: ${entry.particulars}` : ''}`}
+        className="flex size-9 cursor-pointer items-center justify-center rounded-md border border-border bg-surface shadow-sm transition-colors hover:border-danger hover:text-danger hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      >
+        <Trash2 aria-hidden="true" className="size-4" />
+      </button>
+      {isOpen && (
+        <Dialog open={isOpen} onClose={() => setIsOpen(false)} title="Delete entry?" description="This cannot be undone.">
+          {error ? <Alert tone="error" scope="pb">{error}</Alert> : null}
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setIsOpen(false)} disabled={isPending}>
+              Cancel
+            </Button>
+            <Button variant="danger" onClick={handleDelete} disabled={isPending}>
+              {isPending ? 'Deleting...' : 'Delete'}
+            </Button>
+          </div>
+        </Dialog>
+      )}
+    </>
   );
 }
 

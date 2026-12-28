@@ -12,6 +12,31 @@ type DialogProps = {
   children: ReactNode;
 };
 
+// Module-level so stacked dialogs keep the page locked until the last one closes.
+let openDialogCount = 0;
+
+/**
+ * Freezes document scrolling and compensates for the vanishing scrollbar, so the page
+ * behind a modal cannot move and the layout does not jump. Returns a restore function.
+ */
+function lockPageScroll(): () => void {
+  const { body, documentElement } = document;
+  const scrollbarWidth = window.innerWidth - documentElement.clientWidth;
+  const previousRootOverflow = documentElement.style.overflow;
+  const previousBodyOverflow = body.style.overflow;
+  const previousBodyPaddingRight = body.style.paddingRight;
+
+  documentElement.style.overflow = 'hidden';
+  body.style.overflow = 'hidden';
+  if (scrollbarWidth > 0) body.style.paddingRight = `${scrollbarWidth}px`;
+
+  return () => {
+    documentElement.style.overflow = previousRootOverflow;
+    body.style.overflow = previousBodyOverflow;
+    body.style.paddingRight = previousBodyPaddingRight;
+  };
+}
+
 /** Native <dialog> gives focus trapping, Escape handling and the top layer for free. */
 export function Dialog({ open, onClose, title, description, size = 'default', children }: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -23,6 +48,16 @@ export function Dialog({ open, onClose, title, description, size = 'default', ch
     if (!dialog) return;
     if (open && !dialog.open) dialog.showModal();
     if (!open && dialog.open) dialog.close();
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    openDialogCount += 1;
+    const unlock = lockPageScroll();
+    return () => {
+      openDialogCount -= 1;
+      if (openDialogCount === 0) unlock();
+    };
   }, [open]);
 
   return (

@@ -13,6 +13,61 @@ export type PbChartPoint = {
   balance: number;
 };
 
+export type PbChartLineSegment = {
+  key: string;
+  positive: boolean;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+};
+
+export function splitPbChartLineSegments(
+  points: Array<{ x: number; y: number; net: number }>,
+): PbChartLineSegment[] {
+  const segments: PbChartLineSegment[] = [];
+
+  for (let index = 1; index < points.length; index += 1) {
+    const from = points[index - 1];
+    const to = points[index];
+    if (!from || !to) continue;
+
+    if (from.net * to.net < 0) {
+      const ratio = Math.abs(from.net) / (Math.abs(from.net) + Math.abs(to.net));
+      const crossX = from.x + (to.x - from.x) * ratio;
+      const crossY = from.y + (to.y - from.y) * ratio;
+      segments.push({
+        key: `${index}-from`,
+        positive: from.net > 0,
+        x1: from.x,
+        y1: from.y,
+        x2: crossX,
+        y2: crossY,
+      });
+      segments.push({
+        key: `${index}-to`,
+        positive: to.net > 0,
+        x1: crossX,
+        y1: crossY,
+        x2: to.x,
+        y2: to.y,
+      });
+    } else {
+      const net = from.net === 0 ? to.net : from.net;
+      segments.push({
+        key: String(index),
+        positive: net >= 0,
+        x1: from.x,
+        y1: from.y,
+        x2: to.x,
+        y2: to.y,
+      });
+    }
+  }
+
+  return segments;
+}
+
 function dateString(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');

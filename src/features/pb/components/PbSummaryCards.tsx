@@ -6,6 +6,7 @@ import { SelectInput } from '@/components/ui/form-controls';
 import {
   aggregatePbChartEntries,
   filterPbChartEntries,
+  splitPbChartLineSegments,
   type PbChartInterval,
   type PbChartPoint,
   type PbChartRange,
@@ -45,7 +46,7 @@ const INTERVAL_LABELS: Record<PbChartInterval, string> = {
 };
 
 type ChartType = 'line' | 'bar' | 'pie' | 'area';
-type RenderPoint = PbChartPoint & { x: number; depositY: number; withdrawalY: number };
+type RenderPoint = PbChartPoint & { x: number; net: number; netY: number };
 
 /** Cash-flow charts with date aggregation and a hover ledger. */
 export function PbSummaryCards({ entries }: { entries: PbEntryRecord[] }) {
@@ -66,31 +67,42 @@ export function PbSummaryCards({ entries }: { entries: PbEntryRecord[] }) {
   }, [rangeEntries]);
 
   const chart = useMemo(() => {
-    const maxAmount = buckets.reduce(
+    const maxAbsNet = buckets.reduce(
+      (max, point) => Math.max(max, Math.abs(point.deposits - point.withdrawals)),
+      0,
+    ) || 1;
+    const maxGross = buckets.reduce(
       (max, point) => Math.max(max, point.deposits, point.withdrawals),
       0,
     ) || 1;
     const step = buckets.length > 1
       ? (CHART_WIDTH - PLOT_PADDING * 2) / (buckets.length - 1)
       : 0;
+    const baseline = (PLOT_TOP + PLOT_BOTTOM) / 2;
     const points: RenderPoint[] = buckets.map((point, index) => ({
       ...point,
+      net: point.deposits - point.withdrawals,
       x: buckets.length === 1 ? CHART_WIDTH / 2 : PLOT_PADDING + index * step,
-      depositY: PLOT_BOTTOM - (point.deposits / maxAmount) * (PLOT_BOTTOM - PLOT_TOP),
-      withdrawalY: PLOT_BOTTOM - (point.withdrawals / maxAmount) * (PLOT_BOTTOM - PLOT_TOP),
+      netY: baseline - ((point.deposits - point.withdrawals) / maxAbsNet) * (baseline - PLOT_TOP),
     }));
-    return { points };
+    return { points, baseline, maxGross };
   }, [buckets]);
 
   const hoveredPoint = hovered === null ? null : chart.points[hovered] ?? null;
   const firstPoint = chart.points[0];
   const lastPoint = chart.points.at(-1);
-  const polyline = (key: 'depositY' | 'withdrawalY') =>
-    chart.points.map((point) => `${point.x.toFixed(2)},${point[key].toFixed(2)}`).join(' ');
-  const area = (key: 'depositY' | 'withdrawalY') =>
-    firstPoint && lastPoint
-      ? `${firstPoint.x},${PLOT_BOTTOM} ${polyline(key)} ${lastPoint.x},${PLOT_BOTTOM}`
-      : '';
+  const lineSegments = splitPbChartLineSegments(
+    chart.points.map(({ x, net, netY }) => ({ x, net, y: netY })),
+  );
+  const hoveredDepositY = hoveredPoint
+    ? PLOT_BOTTOM - (hoveredPoint.deposits / chart.maxGross) * (PLOT_BOTTOM - PLOT_TOP)
+    : PLOT_BOTTOM;
+  const hoveredWithdrawalY = hoveredPoint
+    ? PLOT_BOTTOM - (hoveredPoint.withdrawals / chart.maxGross) * (PLOT_BOTTOM - PLOT_TOP)
+    : PLOT_BOTTOM;
+  const tooltipAnchorY = hoveredPoint && chartType === 'bar'
+    ? Math.min(hoveredDepositY, hoveredWithdrawalY)
+    : hoveredPoint?.netY ?? PLOT_BOTTOM;
 
   const trackPointer = (clientX: number, target: HTMLDivElement) => {
     const rect = target.getBoundingClientRect();
@@ -104,7 +116,7 @@ export function PbSummaryCards({ entries }: { entries: PbEntryRecord[] }) {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold">Cash flow</h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">Deposits and withdrawals grouped by period.</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">Net deposits minus withdrawals by period.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <SelectInput
@@ -158,14 +170,20 @@ export function PbSummaryCards({ entries }: { entries: PbEntryRecord[] }) {
       </header>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
-        <span className="flex items-center gap-1.5 text-muted-foreground">
-          <span className="size-2.5 rounded-full bg-success" aria-hidden="true" />
-          Deposits
-        </span>
-        <span className="flex items-center gap-1.5 text-muted-foreground">
-          <span className="size-2.5 rounded-full bg-danger" aria-hidden="true" />
-          Withdrawals
-        </span>
+        {(chartType === 'line' || chartType === 'area'
+          ? [
+            { label: 'Positive net flow', color: 'bg-success' },
+            { label: 'Negative net flow', color: 'bg-danger' },
+          ]
+          : [
+            { label: 'Deposits', color: 'bg-success' },
+            { label: 'Withdrawals', color: 'bg-danger' },
+          ]).map(({ label, color }) => (
+          <span key={label} className="flex items-center gap-1.5 text-muted-foreground">
+            <span className={`size-2.5 rounded-full ${color}`} aria-hidden="true" />
+            {label}
+          </span>
+        ))}
       </div>
 
       <div className="relative h-40 w-full">
@@ -213,10 +231,46 @@ export function PbSummaryCards({ entries }: { entries: PbEntryRecord[] }) {
               </>
             ) : (
               <>
-                {chartType === 'area' ? (
+                {chartType === 'line' || chartType === 'area' ? (
                   <>
-                    <polygon points={area('withdrawalY')} className="fill-danger" fillOpacity={0.16} />
-                    <polygon points={area('depositY')} className="fill-success" fillOpacity={0.16} />
+                    {chartType === 'area' ? lineSegments.map((segment) => (
+                      <polygon
+                        key={segment.key}
+                        points={`${segment.x1},${chart.baseline} ${segment.x1},${segment.y1} ${segment.x2},${segment.y2} ${segment.x2},${chart.baseline}`}
+                        className={segment.positive ? 'fill-success' : 'fill-danger'}
+                        fillOpacity={0.16}
+                      />
+                    )) : null}
+                    <line
+                      x1={0}
+                      y1={chart.baseline}
+                      x2={CHART_WIDTH}
+                      y2={chart.baseline}
+                      className="stroke-border"
+                      strokeWidth={1}
+                      vectorEffect="non-scaling-stroke"
+                    />
+                    {lineSegments.map((segment) => (
+                      <line
+                        key={segment.key}
+                        x1={segment.x1}
+                        y1={segment.y1}
+                        x2={segment.x2}
+                        y2={segment.y2}
+                        className={segment.positive ? 'stroke-success' : 'stroke-danger'}
+                        strokeWidth={2}
+                        strokeLinecap="round"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    ))}
+                    {chart.points.length === 1 && firstPoint ? (
+                      <circle
+                        cx={firstPoint.x}
+                        cy={firstPoint.netY}
+                        r={3}
+                        className={firstPoint.net >= 0 ? 'fill-success' : 'fill-danger'}
+                      />
+                    ) : null}
                   </>
                 ) : null}
                 {chartType === 'bar' ? chart.points.map((point) => {
@@ -224,55 +278,29 @@ export function PbSummaryCards({ entries }: { entries: PbEntryRecord[] }) {
                     ? (CHART_WIDTH - PLOT_PADDING * 2) / (chart.points.length - 1)
                     : CHART_WIDTH / 3;
                   const barWidth = Math.max(1, Math.min(12, spacing * 0.28));
+                  const depositY = PLOT_BOTTOM - (point.deposits / chart.maxGross) * (PLOT_BOTTOM - PLOT_TOP);
+                  const withdrawalY = PLOT_BOTTOM - (point.withdrawals / chart.maxGross) * (PLOT_BOTTOM - PLOT_TOP);
                   return (
                     <g key={point.key}>
                       <rect
                         x={point.x - barWidth - 1}
-                        y={point.depositY}
+                        y={depositY}
                         width={barWidth}
-                        height={PLOT_BOTTOM - point.depositY}
+                        height={PLOT_BOTTOM - depositY}
                         className="fill-success"
                         rx={1}
                       />
                       <rect
                         x={point.x + 1}
-                        y={point.withdrawalY}
+                        y={withdrawalY}
                         width={barWidth}
-                        height={PLOT_BOTTOM - point.withdrawalY}
+                        height={PLOT_BOTTOM - withdrawalY}
                         className="fill-danger"
                         rx={1}
                       />
                     </g>
                   );
                 }) : null}
-                {chartType !== 'bar' ? (
-                  <>
-                    <polyline
-                      points={polyline('depositY')}
-                      fill="none"
-                      className="stroke-success"
-                      strokeWidth={2}
-                      strokeLinejoin="round"
-                      strokeLinecap="round"
-                      vectorEffect="non-scaling-stroke"
-                    />
-                    <polyline
-                      points={polyline('withdrawalY')}
-                      fill="none"
-                      className="stroke-danger"
-                      strokeWidth={2}
-                      strokeLinejoin="round"
-                      strokeLinecap="round"
-                      vectorEffect="non-scaling-stroke"
-                    />
-                    {chart.points.length === 1 ? (
-                      <>
-                        <circle cx={firstPoint?.x} cy={firstPoint?.depositY} r={3} className="fill-success" />
-                        <circle cx={firstPoint?.x} cy={firstPoint?.withdrawalY} r={3} className="fill-danger" />
-                      </>
-                    ) : null}
-                  </>
-                ) : null}
               </>
             )}
           </svg>
@@ -300,19 +328,28 @@ export function PbSummaryCards({ entries }: { entries: PbEntryRecord[] }) {
                   className="pointer-events-none absolute inset-y-0 w-px bg-border"
                   style={{ left: `${(hoveredPoint.x / CHART_WIDTH) * 100}%` }}
                 />
-                <div
-                  className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface bg-success"
-                  style={{ left: `${(hoveredPoint.x / CHART_WIDTH) * 100}%`, top: `${(hoveredPoint.depositY / CHART_HEIGHT) * 100}%` }}
-                />
-                <div
-                  className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface bg-danger"
-                  style={{ left: `${(hoveredPoint.x / CHART_WIDTH) * 100}%`, top: `${(hoveredPoint.withdrawalY / CHART_HEIGHT) * 100}%` }}
-                />
+                {chartType === 'bar' ? (
+                  <>
+                    <div
+                      className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface bg-success"
+                      style={{ left: `${(hoveredPoint.x / CHART_WIDTH) * 100}%`, top: `${(hoveredDepositY / CHART_HEIGHT) * 100}%` }}
+                    />
+                    <div
+                      className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface bg-danger"
+                      style={{ left: `${(hoveredPoint.x / CHART_WIDTH) * 100}%`, top: `${(hoveredWithdrawalY / CHART_HEIGHT) * 100}%` }}
+                    />
+                  </>
+                ) : (
+                  <div
+                    className={`pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface ${hoveredPoint.net >= 0 ? 'bg-success' : 'bg-danger'}`}
+                    style={{ left: `${(hoveredPoint.x / CHART_WIDTH) * 100}%`, top: `${(hoveredPoint.netY / CHART_HEIGHT) * 100}%` }}
+                  />
+                )}
                 <div
                   className="pointer-events-none absolute z-20 w-max max-w-[15rem] rounded-lg border border-border bg-surface px-3 py-2 shadow-lg"
                   style={{
                     left: `${(hoveredPoint.x / CHART_WIDTH) * 100}%`,
-                    top: `${(Math.min(hoveredPoint.depositY, hoveredPoint.withdrawalY) / CHART_HEIGHT) * 100}%`,
+                    top: `${(tooltipAnchorY / CHART_HEIGHT) * 100}%`,
                     transform: 'translate(-50%, calc(-100% - 0.75rem))',
                   }}
                 >

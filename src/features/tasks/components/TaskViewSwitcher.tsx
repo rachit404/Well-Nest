@@ -46,7 +46,7 @@ export function TaskViewSwitcher({ view, baseQuery }: TaskViewSwitcherProps) {
             disabled={isPending}
             onClick={() => selectView(option.value)}
             className={cx(
-              'min-h-9 rounded-md px-3 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60',
+              'min-h-9 cursor-pointer rounded-md px-3 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60',
               isCurrent ? 'bg-accent-soft font-medium text-accent' : 'text-muted-foreground hover:bg-muted',
             )}
           >

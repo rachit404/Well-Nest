@@ -186,7 +186,7 @@ export const SelectInput = forwardRef<HTMLSelectElement, SelectInputProps>(funct
         }}
         className={cx(
           controlBase,
-          'flex h-9 items-center justify-between gap-2 pr-2 text-left',
+          'flex h-9 cursor-pointer items-center justify-between gap-2 pr-2 text-left',
           className,
         )}
       >
