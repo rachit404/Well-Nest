@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition, type FormEvent } from 'react';
+import { Pencil } from 'lucide-react';
 import { ActionDialog } from '@/components/ui/action-dialog';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -24,6 +25,10 @@ export function PbEntryDialog({ accounts, entry, defaultAccountId }: Props) {
     <ActionDialog
       triggerLabel={entry ? 'Edit' : 'Add entry'}
       triggerVariant={entry ? 'ghost' : 'secondary'}
+      triggerSize={entry ? 'icon' : 'sm'}
+      triggerIcon={entry ? <Pencil aria-hidden="true" className="size-4" /> : undefined}
+      triggerAriaLabel={entry ? `Edit entry${entry.particulars ? `: ${entry.particulars}` : ''}` : undefined}
+      triggerClassName={entry ? 'border border-border bg-surface shadow-sm hover:border-accent hover:text-accent hover:shadow-md' : undefined}
       title={entry ? 'Edit PB entry' : 'Add PB entry'}
       description="Manual entries use the same bank statement columns."
     >

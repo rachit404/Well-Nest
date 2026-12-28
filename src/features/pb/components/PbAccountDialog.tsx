@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react';
 import { ActionDialog } from '@/components/ui/action-dialog';
 import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { Button, type ButtonSize } from '@/components/ui/button';
 import { TextInput } from '@/components/ui/form-controls';
 import { createPbAccountAction } from '@/features/pb/actions';
 
@@ -11,9 +11,9 @@ function isErrorResult(result: { ok: boolean; error?: string }): result is { ok:
   return !result.ok && 'error' in result;
 }
 
-export function PbAccountDialog() {
+export function PbAccountDialog({ triggerSize }: { triggerSize?: ButtonSize } = {}) {
   return (
-    <ActionDialog triggerLabel="Add bank account" triggerVariant="secondary" title="Add bank account" description="Create a separate PB account for each bank statement account.">
+    <ActionDialog triggerLabel="Add bank account" triggerVariant="secondary" triggerSize={triggerSize} title="Add bank account" description="Create a separate PB account for each bank statement account.">
       {(close) => <PbAccountForm onClose={close} />}
     </ActionDialog>
   );

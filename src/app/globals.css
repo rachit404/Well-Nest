@@ -110,85 +110,112 @@
   --violet-soft: #332852;
 }
 
-.aurora {
-  color-scheme: dark;
-  --background: #171321;
-  --surface: #211b30;
-  --foreground: #f3edff;
-  --muted: #30283f;
-  --muted-foreground: #c8bddb;
-  --border: #443852;
-  --scrollbar-track: #211b30;
-  --scrollbar-thumb: #665779;
-  --accent: #c7a6ff;
-  --accent-foreground: #24163a;
-  --accent-soft: #3a2b53;
-  --highlight: #ffb781;
-  --highlight-soft: #422b27;
-  --danger: #ff9eaa;
-  --danger-soft: #482630;
-  --success: #8fdfb5;
-  --success-soft: #1d3d33;
-  --warning: #f2ce78;
-  --warning-soft: #41371f;
-  --info: #9bc9ff;
-  --info-soft: #263757;
-  --violet: #d9b8ff;
-  --violet-soft: #39294f;
-}
-
-.ledger-light {
+.parchment {
   color-scheme: light;
-  --background: #f3f6f7;
-  --surface: #ffffff;
-  --foreground: #172b33;
-  --muted: #e9eff1;
-  --muted-foreground: #52666d;
-  --border: #d5e0e3;
-  --scrollbar-track: #e9eff1;
-  --scrollbar-thumb: #aab9bd;
-  --accent: #0b6257;
+  --background: #f6f0e2;
+  --surface: #fffdf6;
+  --foreground: #2b2419;
+  --muted: #ece2cf;
+  --muted-foreground: #6b6152;
+  --border: #ddcfb4;
+  --scrollbar-track: #ece2cf;
+  --scrollbar-thumb: #bcab8c;
+  --accent: #8a3b2e;
   --accent-foreground: #ffffff;
-  --accent-soft: #d9eee8;
-  --highlight: #9c671e;
-  --highlight-soft: #f4ead6;
-  --danger: #a72d35;
-  --danger-soft: #f7e0e1;
-  --success: #17684e;
-  --success-soft: #dcefe7;
+  --accent-soft: #f0dad0;
+  --highlight: #96661a;
+  --highlight-soft: #f3e4c8;
+  --danger: #a52a23;
+  --danger-soft: #f7ddd7;
+  --success: #2f6d3f;
+  --success-soft: #ddecdb;
   --warning: #8a5a08;
-  --warning-soft: #f5ebd3;
-  --info: #285d8e;
-  --info-soft: #e0edf7;
-  --violet: #654993;
-  --violet-soft: #ece6f5;
+  --warning-soft: #f4e6c4;
+  --info: #2a5c86;
+  --info-soft: #dbe7f3;
+  --violet: #6a478f;
+  --violet-soft: #e9dff3;
 }
 
-.ledger-dark {
+.slate {
+  color-scheme: light;
+  --background: #f2f4f7;
+  --surface: #ffffff;
+  --foreground: #1a2230;
+  --muted: #e7eaf0;
+  --muted-foreground: #55606f;
+  --border: #d4dae3;
+  --scrollbar-track: #e7eaf0;
+  --scrollbar-thumb: #a8b1c0;
+  --accent: #3b4bd6;
+  --accent-foreground: #ffffff;
+  --accent-soft: #dde1fa;
+  --highlight: #b06418;
+  --highlight-soft: #f5e6d2;
+  --danger: #b02a37;
+  --danger-soft: #f7dee1;
+  --success: #1f7a4d;
+  --success-soft: #dbefe3;
+  --warning: #8c6106;
+  --warning-soft: #f4eacc;
+  --info: #2160a8;
+  --info-soft: #dae7f8;
+  --violet: #6244a0;
+  --violet-soft: #e7e0f6;
+}
+
+.forest {
   color-scheme: dark;
-  --background: #0c171c;
-  --surface: #14242a;
-  --foreground: #e5eef0;
-  --muted: #21363e;
-  --muted-foreground: #b2c2c6;
-  --border: #365058;
-  --scrollbar-track: #14242a;
-  --scrollbar-thumb: #536f77;
-  --accent: #62d1ae;
-  --accent-foreground: #0b231b;
-  --accent-soft: #1f463a;
-  --highlight: #e5b866;
-  --highlight-soft: #40351e;
-  --danger: #ff9a9f;
-  --danger-soft: #482a30;
-  --success: #81d8b0;
-  --success-soft: #1a3b31;
-  --warning: #f0c878;
-  --warning-soft: #40361f;
-  --info: #8ac8f3;
-  --info-soft: #20394c;
-  --violet: #d2b4f7;
-  --violet-soft: #372b4a;
+  --background: #0d1a13;
+  --surface: #15271d;
+  --foreground: #e6f1e8;
+  --muted: #20392c;
+  --muted-foreground: #a9c2b2;
+  --border: #2f4d3c;
+  --scrollbar-track: #15271d;
+  --scrollbar-thumb: #476b56;
+  --accent: #55d693;
+  --accent-foreground: #052016;
+  --accent-soft: #1b4432;
+  --highlight: #e0b463;
+  --highlight-soft: #3a3020;
+  --danger: #ff9a9a;
+  --danger-soft: #45272a;
+  --success: #7cdca6;
+  --success-soft: #173b2b;
+  --warning: #eecd74;
+  --warning-soft: #3a3520;
+  --info: #86c8f0;
+  --info-soft: #1c3648;
+  --violet: #c8b0ee;
+  --violet-soft: #322a48;
+}
+
+.carbon {
+  color-scheme: dark;
+  --background: #0b0b0c;
+  --surface: #151516;
+  --foreground: #f2f2f3;
+  --muted: #222226;
+  --muted-foreground: #a8a8ad;
+  --border: #34343a;
+  --scrollbar-track: #151516;
+  --scrollbar-thumb: #4a4a50;
+  --accent: #ededf0;
+  --accent-foreground: #0b0b0c;
+  --accent-soft: #2c2c31;
+  --highlight: #d4d4d9;
+  --highlight-soft: #2e2e33;
+  --danger: #ff8f8f;
+  --danger-soft: #3f2626;
+  --success: #8fd6a8;
+  --success-soft: #1e3929;
+  --warning: #e7cf8a;
+  --warning-soft: #3a3520;
+  --info: #9ec6ee;
+  --info-soft: #243546;
+  --violet: #c9b6ea;
+  --violet-soft: #322a44;
 }
 
 * {
@@ -212,7 +239,7 @@
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background-color: var(--muted-foreground);
+  background-color: var(--accent);
 }
 
 *::-webkit-scrollbar-corner {

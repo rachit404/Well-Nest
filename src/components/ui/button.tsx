@@ -11,6 +11,8 @@ const variantClasses = {
 const sizeClasses = {
   sm: 'h-7 px-2.5 text-xs',
   md: 'h-9 px-3.5 text-sm',
+  icon: 'size-8 p-0',
+  iconLg: 'size-10 p-0',
 } as const;
 
 export type ButtonVariant = keyof typeof variantClasses;
@@ -24,7 +26,7 @@ type ButtonStyleOptions = {
 /* Shared with Link elements that need button styling. */
 export function buttonClassName({ variant = 'primary', size = 'md' }: ButtonStyleOptions = {}): string {
   return cx(
-    'inline-flex items-center justify-center gap-2 rounded-md font-medium transition-colors',
+    'inline-flex cursor-pointer items-center justify-center gap-2 rounded-md font-medium transition-colors',
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
     'disabled:pointer-events-none disabled:opacity-50',
     variantClasses[variant],

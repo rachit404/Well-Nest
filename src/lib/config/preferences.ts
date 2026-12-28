@@ -3,7 +3,7 @@ export const MODE_COOKIE = 'wellnest-mode';
 export const TASK_VIEW_COOKIE = 'wellnest-task-view';
 export const PREFERENCE_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
 
-export const THEMES = ['light', 'dark', 'midnight', 'aurora', 'ledger-light', 'ledger-dark'] as const;
+export const THEMES = ['light', 'dark', 'midnight', 'parchment', 'slate', 'forest', 'carbon'] as const;
 export const APP_MODES = ['standard', 'advanced'] as const;
 export const TASK_VIEWS = ['cards', 'list'] as const;
 

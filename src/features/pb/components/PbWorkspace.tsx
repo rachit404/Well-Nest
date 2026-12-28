@@ -90,28 +90,9 @@ export function PbWorkspace({ accounts = [], deletedAccounts = [], entries = [] 
     <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-5">
       <ToastViewport scope="pb" />
       <section className="grid gap-3 lg:grid-cols-[minmax(17rem,0.85fr)_minmax(0,2.15fr)]">
-        <section className="relative grid min-h-36 grid-cols-[auto_minmax(0,1fr)] items-center gap-4 rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
-            <Landmark aria-hidden="true" className="size-5" />
-          </span>
-          <div className="min-w-0 pr-8">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Account details</p>
-            {selected ? (
-              <>
-                <h2 className="mt-1 truncate text-base font-semibold leading-snug">{selected.accountName}</h2>
-                <p className="mt-1 text-sm text-muted-foreground">{selected.bankName}</p>
-                {selected.accountNumber ? <p className="mt-1 text-xs text-muted-foreground">Ending in {selected.accountNumber.slice(-4)}</p> : null}
-              </>
-            ) : (
-              <>
-                <h2 className="mt-1 text-base font-semibold">All accounts</h2>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {accounts.length} bank account{accounts.length === 1 ? '' : 's'} available
-                </p>
-              </>
-            )}
-          </div>
-          <div className="absolute right-3 top-3 sm:right-4 sm:top-4">
+        <section className="flex min-h-36 flex-col justify-between gap-4 rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5">
+          <div className="flex items-start justify-between gap-3">
+            <p className="pt-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">Account details</p>
             <PbAccountSettingsDialog
               accounts={accounts}
               deletedAccounts={deletedAccounts}
@@ -119,12 +100,33 @@ export function PbWorkspace({ accounts = [], deletedAccounts = [], entries = [] 
               onAccountChange={setSelectedAccount}
             />
           </div>
+          <div className="flex items-center gap-4">
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
+              <Landmark aria-hidden="true" className="size-5" />
+            </span>
+            <div className="min-w-0">
+              {selected ? (
+                <>
+                  <h2 className="truncate text-base font-semibold leading-snug">{selected.accountName}</h2>
+                  <p className="mt-0.5 truncate text-sm text-muted-foreground">{selected.bankName}</p>
+                  {selected.accountNumber ? <p className="mt-0.5 text-xs text-muted-foreground">Ending in {selected.accountNumber.slice(-4)}</p> : null}
+                </>
+              ) : (
+                <>
+                  <h2 className="text-base font-semibold">All accounts</h2>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {accounts.length} bank account{accounts.length === 1 ? '' : 's'} available
+                  </p>
+                </>
+              )}
+            </div>
+          </div>
         </section>
 
         <PbExportControls selectedAccountId={selectedAccount} selectedAccountName={selected?.accountName} />
       </section>
 
-      <section aria-label="Statement summary and PDF upload" className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+      <section aria-label="Statement summary and PDF upload" className="grid gap-3 lg:grid-cols-[minmax(0,2.1fr)_minmax(15rem,1fr)]">
         <PbSummaryCards entries={accountEntries} />
         <PbUploadZone accountsCount={accounts.length} isPending={isPending} onSelectFile={upload} />
       </section>

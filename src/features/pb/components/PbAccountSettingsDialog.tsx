@@ -84,13 +84,12 @@ export function PbAccountSettingsDialog({
       <Button
         type="button"
         variant="ghost"
-        size="md"
+        size="iconLg"
         aria-label="Account Settings"
         title="Account Settings"
-        className="size-9 p-0"
         onClick={() => setIsOpen(true)}
       >
-        <Settings aria-hidden="true" className="size-4" />
+        <Settings aria-hidden="true" className="size-5" />
       </Button>
       <Dialog
         open={isOpen}
@@ -103,7 +102,7 @@ export function PbAccountSettingsDialog({
           <div className="flex flex-col gap-6">
             {error ? <Alert tone="error" scope="pb">{error}</Alert> : null}
 
-            <section className="grid gap-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
+            <section className="flex flex-col gap-3">
               <label className="flex flex-col gap-1.5 text-sm font-medium">
                 Bank account
                 <SelectInput
@@ -124,13 +123,13 @@ export function PbAccountSettingsDialog({
                   ))}
                 </SelectInput>
               </label>
-              <div className="flex flex-wrap gap-2">
-                <PbAccountDialog />
+              <div className="flex flex-wrap items-center gap-2">
+                <PbAccountDialog triggerSize="md" />
                 {selectedAccount ? (
                   <Button
                     type="button"
                     variant="danger"
-                    size="sm"
+                    size="md"
                     onClick={() => {
                       setError(null);
                       setConfirmingDelete(true);
@@ -145,13 +144,13 @@ export function PbAccountSettingsDialog({
             </section>
 
             {selectedAccount ? (
-              <section className="rounded-xl border border-border bg-muted/30 p-4">
+              <section className="flex flex-col gap-1 rounded-xl border border-border bg-muted/30 p-4">
                 <h3 className="text-sm font-semibold">Selected account</h3>
-                <p className="mt-1 text-sm text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   {selectedAccount.accountName} · {selectedAccount.bankName}
                 </p>
                 {selectedAccount.accountNumber ? (
-                  <p className="mt-1 text-xs text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     Account ending in {selectedAccount.accountNumber.slice(-4)}
                   </p>
                 ) : null}
@@ -193,18 +192,14 @@ export function PbAccountSettingsDialog({
               </section>
             ) : null}
 
-            <section className="flex flex-col gap-3">
-              <div>
-                <h3 className="text-sm font-semibold">Recently deleted</h3>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Restore an account before its deletion date to recover it and its entries.
-                </p>
-              </div>
-              {deletedAccounts.length === 0 ? (
-                <p className="rounded-lg border border-border p-3 text-sm text-muted-foreground">
-                  No accounts are scheduled for deletion.
-                </p>
-              ) : (
+            {deletedAccounts.length > 0 ? (
+              <section className="flex flex-col gap-3">
+                <div>
+                  <h3 className="text-sm font-semibold">Recently deleted</h3>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Restore an account before its deletion date to recover it and its entries.
+                  </p>
+                </div>
                 <ul className="flex flex-col gap-2">
                   {deletedAccounts.map((account) => (
                     <li
@@ -230,8 +225,8 @@ export function PbAccountSettingsDialog({
                     </li>
                   ))}
                 </ul>
-              )}
-            </section>
+              </section>
+            ) : null}
           </div>
         ) : null}
       </Dialog>
