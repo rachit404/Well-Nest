@@ -26,6 +26,7 @@ type Props = {
 /** Drag-and-drop / browse control for uploading a bank statement PDF. */
 export function PbUploadZone({ accountsCount, isPending, files, onSelectFiles }: Props) {
   const [dragging, setDragging] = useState(false);
+  const [hovered, setHovered] = useState(false);
 
   const handleDrop = (event: DragEvent<HTMLElement>) => {
     event.preventDefault();
@@ -45,8 +46,13 @@ export function PbUploadZone({ accountsCount, isPending, files, onSelectFiles }:
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
         }}
         onDrop={handleDrop}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
         aria-label="PDF statement drop area"
-        className={`group flex min-h-28 flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-dotted p-3 text-center transition-colors ${dragging ? 'border-accent bg-accent-soft' : 'border-border bg-muted/20 hover:border-accent/60 hover:bg-muted/40'} ${isPending || accountsCount === 0 ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'}`}
+        className={`group flex min-h-28 flex-1 flex-col items-center justify-center gap-2 rounded-lg p-3 text-center transition-all ${dragging ? 'bg-accent-soft' : 'bg-muted/20 hover:bg-muted/40'} ${isPending || accountsCount === 0 ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'}`}
+        style={{
+          backgroundImage: `url("data:image/svg+xml,%3csvg width='100%25' height='100%25' xmlns='http://www.w3.org/2000/svg'%3e%3crect width='100%25' height='100%25' fill='none' rx='8' ry='8' stroke='${dragging ? '%2399b4ff' : hovered ? '%23aaa' : '%23666'}' stroke-width='${dragging || hovered ? '2.5' : '1.5'}' stroke-dasharray='10%2c 6' stroke-dashoffset='0' stroke-linecap='square'/%3e%3c/svg%3e")`,
+        }}
       >
         <input
           type="file"
