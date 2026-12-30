@@ -5,6 +5,7 @@ import { Leaf, Settings } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { AppNav } from '@/components/layout/app-nav';
+import { SignOutButton } from '@/components/layout/sign-out-button';
 import { APP_NAME } from '@/lib/config/app';
 import { cx } from '@/lib/utils/cx';
 
@@ -13,10 +14,9 @@ const MIN_SCROLL_DELTA_PX = 6;
 
 type SiteHeaderProps = {
   controls: ReactNode;
-  signOut: ReactNode;
 };
 
-export function SiteHeader({ controls, signOut }: SiteHeaderProps) {
+export function SiteHeader({ controls }: SiteHeaderProps) {
   const [isHidden, setIsHidden] = useState(false);
   const pathname = usePathname();
   const isSettingsCurrent = pathname === '/settings' || pathname.startsWith('/settings/');
@@ -85,7 +85,7 @@ export function SiteHeader({ controls, signOut }: SiteHeaderProps) {
           >
             <Settings aria-hidden="true" className="size-4" />
           </Link>
-          {signOut}
+          <SignOutButton />
         </div>
       </div>
     </header>

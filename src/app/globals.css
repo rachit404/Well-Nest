@@ -30,7 +30,7 @@
 /* Light is the default. The selected theme cookie adds a palette class to <html>. */
 :root {
   color-scheme: light;
-  font-size: 14px;
+  font-size: 15px;
   --background: #f4f3ee;
   --surface: #fdfcf8;
   --foreground: #1c211f;

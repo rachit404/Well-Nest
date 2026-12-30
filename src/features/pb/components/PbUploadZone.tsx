@@ -49,11 +49,19 @@ export function PbUploadZone({ accountsCount, isPending, files, onSelectFiles }:
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
         aria-label="PDF statement drop area"
-        className={`group flex min-h-28 flex-1 flex-col items-center justify-center gap-2 rounded-lg p-3 text-center transition-all ${dragging ? 'bg-accent-soft' : 'bg-muted/20 hover:bg-muted/40'} ${isPending || accountsCount === 0 ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'}`}
-        style={{
-          backgroundImage: `url("data:image/svg+xml,%3csvg width='100%25' height='100%25' xmlns='http://www.w3.org/2000/svg'%3e%3crect width='100%25' height='100%25' fill='none' rx='8' ry='8' stroke='${dragging ? '%2399b4ff' : hovered ? '%23aaa' : '%23666'}' stroke-width='${dragging || hovered ? '2.5' : '1.5'}' stroke-dasharray='10%2c 6' stroke-dashoffset='0' stroke-linecap='square'/%3e%3c/svg%3e")`,
-        }}
+        className={`group relative flex min-h-28 flex-1 flex-col items-center justify-center gap-2 rounded-lg p-3 text-center transition-all ${dragging ? 'bg-accent-soft' : 'bg-muted/20 hover:bg-muted/40'} ${isPending || accountsCount === 0 ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'}`}
       >
+        <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
+          <rect
+            x="0" y="0" width="100%" height="100%"
+            rx="8" ry="8"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={dragging || hovered ? 2 : 1.5}
+            strokeDasharray="10 6"
+            className={dragging || hovered ? 'text-accent' : 'text-border'}
+          />
+        </svg>
         <input
           type="file"
           accept="application/pdf,.pdf"

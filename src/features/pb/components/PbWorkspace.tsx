@@ -133,7 +133,7 @@ export function PbWorkspace({ accounts = [], deletedAccounts = [], entries = [],
     <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-5">
       <ToastViewport scope="pb" />
       <section className="grid gap-3 lg:grid-cols-[minmax(17rem,0.85fr)_minmax(0,2.15fr)]">
-        <section className="flex min-h-36 flex-col justify-between gap-4 rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5">
+        <section className="flex min-h-36 flex-col gap-4 rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5">
           <div className="flex items-start justify-between gap-3">
             <p className="pt-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">Account details</p>
             <PbAccountSettingsDialog
