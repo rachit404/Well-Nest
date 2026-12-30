@@ -1,8 +1,7 @@
 'use client';
 
-import { useRef, useState, type DragEvent } from 'react';
+import { useState, type DragEvent } from 'react';
 import { Check, FileText, LoaderCircle, TriangleAlert, UploadCloud } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 
 export type PbUploadFile = {
   id: number;
@@ -26,10 +25,9 @@ type Props = {
 
 /** Drag-and-drop / browse control for uploading a bank statement PDF. */
 export function PbUploadZone({ accountsCount, isPending, files, onSelectFiles }: Props) {
-  const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
 
-  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+  const handleDrop = (event: DragEvent<HTMLElement>) => {
     event.preventDefault();
     setDragging(false);
     if (!isPending) onSelectFiles(Array.from(event.dataTransfer.files));
@@ -37,7 +35,7 @@ export function PbUploadZone({ accountsCount, isPending, files, onSelectFiles }:
 
   return (
     <div className="flex h-full min-h-40 flex-col gap-3 rounded-xl border border-border bg-surface p-3 shadow-sm">
-      <div
+      <label
         onDragEnter={(event) => {
           event.preventDefault();
           if (!isPending) setDragging(true);
@@ -47,15 +45,14 @@ export function PbUploadZone({ accountsCount, isPending, files, onSelectFiles }:
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
         }}
         onDrop={handleDrop}
-        role="region"
         aria-label="PDF statement drop area"
-        className={`group flex min-h-28 flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-dotted p-3 text-center transition-colors ${dragging ? 'border-accent bg-accent-soft' : 'border-border bg-muted/20 hover:border-accent/60 hover:bg-muted/40'} ${isPending ? 'cursor-wait opacity-70' : ''}`}
+        className={`group flex min-h-28 flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-dotted p-3 text-center transition-colors ${dragging ? 'border-accent bg-accent-soft' : 'border-border bg-muted/20 hover:border-accent/60 hover:bg-muted/40'} ${isPending || accountsCount === 0 ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'}`}
       >
         <input
-          ref={inputRef}
           type="file"
           accept="application/pdf,.pdf"
           multiple
+          disabled={isPending || accountsCount === 0}
           className="hidden"
           onChange={(event) => {
             onSelectFiles(Array.from(event.currentTarget.files ?? []));
@@ -69,17 +66,8 @@ export function PbUploadZone({ accountsCount, isPending, files, onSelectFiles }:
           <p className="text-xs font-semibold">Drag and drop PDF statements</p>
           <p className="mt-0.5 text-[11px] text-muted-foreground">or browse from your device · up to 15 MB each</p>
         </div>
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          disabled={isPending || accountsCount === 0}
-          onClick={() => inputRef.current?.click()}
-        >
-          Browse files
-        </Button>
         {accountsCount === 0 ? <p className="text-[11px] text-muted-foreground">Add an account first.</p> : null}
-      </div>
+      </label>
       {files.length > 0 ? (
         <ul aria-label="Recent uploads" className="flex flex-col gap-1.5">
           {files.map((file) => (
