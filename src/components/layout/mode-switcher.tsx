@@ -1,7 +1,6 @@
 'use client';
 
-import { useTransition } from 'react';
-import { setModeAction } from '@/features/settings/actions';
+import { useDisplayPreference } from '@/features/settings/use-display-preference';
 import { APP_MODES, type AppMode } from '@/lib/config/preferences';
 import { cx } from '@/lib/utils/cx';
 
@@ -15,7 +14,7 @@ type ModeSwitcherProps = {
 };
 
 export function ModeSwitcher({ mode }: ModeSwitcherProps) {
-  const [isPending, startTransition] = useTransition();
+  const { isPending, save } = useDisplayPreference();
 
   return (
     <div role="radiogroup" aria-label="Display mode" className="inline-flex self-start rounded-md border border-border p-0.5">
@@ -28,11 +27,7 @@ export function ModeSwitcher({ mode }: ModeSwitcherProps) {
             role="radio"
             aria-checked={isChecked}
             disabled={isPending}
-            onClick={() =>
-              startTransition(async () => {
-                await setModeAction(option);
-              })
-            }
+            onClick={() => { if (!isChecked) save({ key: 'mode', value: option }); }}
             title={MODE_LABELS[option]}
             className={cx(
               'cursor-pointer rounded px-2 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60 sm:px-3',

@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { TASK_VIEWS, THEMES, parseTaskView, parseTheme } from '@/lib/config/preferences';
 
 describe('parseTheme', () => {
+  it('maps retired cookies to dark alternatives without offering retired themes', () => {
+    expect(parseTheme('midnight')).toBe('ion');
+    expect(parseTheme('forest')).toBe('aurora');
+    expect(THEMES).not.toContain('midnight');
+    expect(THEMES).not.toContain('forest');
+  });
+
   it('accepts each supported color theme', () => {
     for (const theme of THEMES) {
       expect(parseTheme(theme)).toBe(theme);

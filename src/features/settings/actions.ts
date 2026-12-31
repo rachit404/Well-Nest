@@ -6,16 +6,10 @@ import { changePassword, updateTimezone, updateUsername } from '@/features/auth/
 import { requireUser } from '@/lib/auth/session';
 import { runAction, type ActionResult } from '@/lib/actions/run-action';
 import {
-  APP_MODES,
-  MODE_COOKIE,
   PREFERENCE_COOKIE_MAX_AGE_SECONDS,
   TASK_VIEW_COOKIE,
   TASK_VIEWS,
-  THEME_COOKIE,
-  THEMES,
-  type AppMode,
   type TaskView,
-  type Theme,
 } from '@/lib/config/preferences';
 
 async function setPreferenceCookie(name: string, value: string): Promise<void> {
@@ -26,16 +20,6 @@ async function setPreferenceCookie(name: string, value: string): Promise<void> {
     maxAge: PREFERENCE_COOKIE_MAX_AGE_SECONDS,
   });
   revalidatePath('/', 'layout');
-}
-
-export async function setThemeAction(theme: Theme): Promise<void> {
-  if (!THEMES.includes(theme)) return;
-  await setPreferenceCookie(THEME_COOKIE, theme);
-}
-
-export async function setModeAction(mode: AppMode): Promise<void> {
-  if (!APP_MODES.includes(mode)) return;
-  await setPreferenceCookie(MODE_COOKIE, mode);
 }
 
 export async function setTaskViewAction(view: TaskView): Promise<void> {

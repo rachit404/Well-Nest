@@ -10,7 +10,9 @@ export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const isPublic = (PUBLIC_AUTH_PATHS as readonly string[]).includes(pathname);
 
-  if (isPublic || request.cookies.has(SESSION_COOKIE)) return NextResponse.next();
+  // The sign-in screen can set a theme. The route checks the session for mode changes.
+  const preferences = pathname === '/api/preferences' && request.method === 'POST';
+  if (isPublic || preferences || request.cookies.has(SESSION_COOKIE)) return NextResponse.next();
 
   const loginUrl = new URL(LOGIN_PATH, request.url);
   loginUrl.searchParams.set('next', `${pathname}${search}`);

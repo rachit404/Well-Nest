@@ -1,8 +1,7 @@
 'use client';
 
 import { Check } from 'lucide-react';
-import { useTransition } from 'react';
-import { setThemeAction } from '@/features/settings/actions';
+import { useDisplayPreference } from '@/features/settings/use-display-preference';
 import { THEMES, type Theme } from '@/lib/config/preferences';
 import { cx } from '@/lib/utils/cx';
 import { SelectInput } from '@/components/ui/form-controls';
@@ -12,71 +11,29 @@ type ThemeSelectorProps = {
   compact?: boolean;
 };
 
-const THEME_OPTIONS: readonly {
-  value: Theme;
-  label: string;
-  description: string;
-  swatch: string;
-  accent: string;
-}[] = [
-  {
-    value: 'light',
-    label: 'Daylight',
-    description: 'Warm, airy neutrals',
-    swatch: 'bg-[#e7e9de]',
-    accent: 'bg-[#1f6f5c]',
-  },
-  {
-    value: 'dark',
-    label: 'J.A.R.V.I.S.',
-    description: 'Graphite and electric blue',
-    swatch: 'bg-[#182433]',
-    accent: 'bg-[#59b8ff]',
-  },
-  {
-    value: 'midnight',
-    label: 'Midnight',
-    description: 'Deep navy and cyan',
-    swatch: 'bg-[#101d36]',
-    accent: 'bg-[#46d9ef]',
-  },
-  {
-    value: 'parchment',
-    label: 'Parchment',
-    description: 'Warm paper and rust',
-    swatch: 'bg-[#f6f0e2]',
-    accent: 'bg-[#8a3b2e]',
-  },
-  {
-    value: 'slate',
-    label: 'Slate',
-    description: 'Cool grey and indigo',
-    swatch: 'bg-[#eef1f6]',
-    accent: 'bg-[#3b4bd6]',
-  },
-  {
-    value: 'forest',
-    label: 'Forest',
-    description: 'Deep green and emerald',
-    swatch: 'bg-[#15271d]',
-    accent: 'bg-[#55d693]',
-  },
-  {
-    value: 'carbon',
-    label: 'Carbon',
-    description: 'Monochrome black and white',
-    swatch: 'bg-[#151516]',
-    accent: 'bg-[#ededf0]',
-  },
-];
+const labels: Record<Theme, [name: string, description: string]> = {
+  light: ['Daylight', 'Warm, airy neutrals'],
+  dark: ['J.A.R.V.I.S.', 'Graphite and electric blue'],
+  parchment: ['Parchment', 'Warm paper and rust'],
+  slate: ['Slate', 'Cool grey and indigo'],
+  carbon: ['Carbon', 'Monochrome black and white'],
+  regal: ['Regal', 'Sapphire, scarlet and gold'],
+  pulse: ['Pulse', 'Black, neon lime and purple'],
+  ion: ['Ion', 'Ink blue, cyan and hot pink'],
+  bloom: ['Bloom', 'Black plum, fuchsia and peach'],
+  flare: ['Flare', 'Charcoal, tangerine and ice blue'],
+  aurora: ['Aurora', 'Deep teal, mint and periwinkle'],
+};
+
+const THEME_OPTIONS = THEMES.map(value => ({
+  value, label: labels[value][0], description: labels[value][1],
+}));
 
 export function ThemeSelector({ theme, compact = false }: ThemeSelectorProps) {
-  const [isPending, startTransition] = useTransition();
+  const { isPending, save } = useDisplayPreference();
   const chooseTheme = (nextTheme: Theme) => {
     if (nextTheme === theme) return;
-    startTransition(async () => {
-      await setThemeAction(nextTheme);
-    });
+    save({ key: 'theme', value: nextTheme });
   };
 
   if (compact) {
@@ -127,8 +84,8 @@ export function ThemeSelector({ theme, compact = false }: ThemeSelectorProps) {
                 isSelected ? 'border-accent bg-accent-soft' : 'border-border bg-surface hover:bg-muted',
               )}
             >
-              <span aria-hidden="true" className={`flex size-9 shrink-0 items-center justify-center rounded-full ${option.swatch}`}>
-                <span className={`size-4 rounded-full ${option.accent}`} />
+              <span aria-hidden="true" className={`${option.value} theme-swatch flex size-9 shrink-0 items-center justify-center rounded-full`}>
+                <span className="size-4 rounded-full bg-accent" />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-medium">{option.label}</span>
