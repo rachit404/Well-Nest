@@ -7,12 +7,13 @@ import {
   aggregatePbChartEntries,
   filterPbChartEntries,
   splitPbChartLineSegments,
+  type PbChartEntry,
   type PbChartInterval,
   type PbChartPoint,
   type PbChartRange,
 } from '@/features/pb/lib/pb-chart';
-import { formatStatementAmount } from '@/features/pb/lib/format';
-import type { PbEntryRecord } from '@/features/pb/types/pb.types';
+import { usePbAmounts } from './PbDisplay';
+
 
 // Fixed SVG coordinate space; the chart stretches to its container. `non-scaling-stroke`
 // keeps the line crisp even when the viewBox is stretched non-uniformly.
@@ -49,7 +50,8 @@ type ChartType = 'line' | 'bar' | 'pie' | 'area';
 type RenderPoint = PbChartPoint & { x: number; net: number; netY: number };
 
 /** Cash-flow charts with date aggregation and a hover ledger. */
-export function PbSummaryCards({ entries }: { entries: PbEntryRecord[] }) {
+export function PbSummaryCards({ entries, source }: { entries: PbChartEntry[]; source?: React.ReactNode }) {
+  const { hidden, money: formatStatementAmount } = usePbAmounts();
   const [hovered, setHovered] = useState<number | null>(null);
   const [pieHovered, setPieHovered] = useState<'deposits' | 'withdrawals' | null>(null);
   const [range, setRange] = useState<PbChartRange>('all');
@@ -115,7 +117,7 @@ export function PbSummaryCards({ entries }: { entries: PbEntryRecord[] }) {
     <section aria-label="Cash flow summary" className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 shadow-sm sm:p-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold">Cash flow</h2>
+          <h2 className="text-sm font-semibold">Cash flow</h2>{source}
           <p className="mt-0.5 text-xs text-muted-foreground">Net deposits minus withdrawals by period.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -187,7 +189,7 @@ export function PbSummaryCards({ entries }: { entries: PbEntryRecord[] }) {
       </div>
 
       <div className="relative h-40 w-full">
-        {chart.points.length === 0 ? (
+        {hidden ? <div className="grid h-full place-items-center rounded-lg bg-muted/40 text-sm text-muted-foreground">Amounts hidden</div> : chart.points.length === 0 ? (
           <div className="flex h-full items-center justify-center rounded-lg border border-dashed border-border text-xs text-muted-foreground">
             {entries.length === 0 ? 'No statement entries to chart yet.' : `No entries in ${RANGE_LABELS[range].toLowerCase()}.`}
           </div>
@@ -306,7 +308,7 @@ export function PbSummaryCards({ entries }: { entries: PbEntryRecord[] }) {
           </svg>
         )}
 
-        {firstPoint ? (
+        {!hidden && firstPoint ? (
           <>
             <span className="pointer-events-none absolute bottom-0 left-1 text-[10px] text-muted-foreground">{firstPoint.label}</span>
             {lastPoint && lastPoint.key !== firstPoint.key ? (
@@ -315,7 +317,7 @@ export function PbSummaryCards({ entries }: { entries: PbEntryRecord[] }) {
           </>
         ) : null}
 
-        {chart.points.length > 0 && chartType !== 'pie' ? (
+        {!hidden && chart.points.length > 0 && chartType !== 'pie' ? (
           <>
             <div
               className="absolute inset-0 cursor-crosshair"
@@ -377,7 +379,7 @@ export function PbSummaryCards({ entries }: { entries: PbEntryRecord[] }) {
           </>
         ) : null}
 
-        {chartType === 'pie' && pieHovered ? (
+        {!hidden && chartType === 'pie' && pieHovered ? (
           <div className="pointer-events-none absolute left-1/2 top-1/2 z-20 w-max -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border bg-surface px-3 py-2 text-center shadow-lg">
             <p className="text-[11px] font-medium text-muted-foreground">{RANGE_LABELS[range]}</p>
             <p className={`mt-0.5 text-sm font-semibold tabular-nums ${pieHovered === 'deposits' ? 'text-success' : 'text-danger'}`}>

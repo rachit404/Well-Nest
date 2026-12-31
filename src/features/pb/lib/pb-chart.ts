@@ -1,5 +1,7 @@
 import type { PbEntryRecord } from '@/features/pb/types/pb.types';
 
+export type PbChartEntry = Pick<PbEntryRecord, 'date' | 'deposits' | 'withdrawals' | 'balance'> & { isOverlap?: boolean };
+
 export type PbChartInterval = 'day' | 'week' | 'month' | 'year';
 export type PbChartRange = '7d' | '30d' | '12m' | '5y' | 'all';
 
@@ -100,7 +102,7 @@ function intervalEnd(start: Date, interval: PbChartInterval): string {
   return dateString(end);
 }
 
-export function filterPbChartEntries(entries: PbEntryRecord[], range: PbChartRange): PbEntryRecord[] {
+export function filterPbChartEntries(entries: PbChartEntry[], range: PbChartRange): PbChartEntry[] {
   if (range === 'all' || entries.length === 0) return entries;
 
   const latestDate = entries.reduce((latest, entry) => (entry.date > latest ? entry.date : latest), entries[0]?.date ?? '');
@@ -121,7 +123,7 @@ export function filterPbChartEntries(entries: PbEntryRecord[], range: PbChartRan
 }
 
 export function aggregatePbChartEntries(
-  entries: PbEntryRecord[],
+  entries: PbChartEntry[],
   interval: PbChartInterval,
 ): PbChartPoint[] {
   const groups = new Map<string, PbChartPoint>();

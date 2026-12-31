@@ -24,7 +24,7 @@ export function PbExportControls({ selectedAccountId, selectedAccountName }: Pro
   return (
     <section className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5" aria-labelledby="pb-export-heading">
       <div>
-        <h2 id="pb-export-heading" className="text-base font-semibold">Export Data</h2>
+        <h2 id="pb-export-heading" className="text-base font-semibold">Export saved entries</h2>
         <p className="mt-1 text-xs text-muted-foreground">
           Choose a date range for the Excel export. These dates do not change the table view.
         </p>

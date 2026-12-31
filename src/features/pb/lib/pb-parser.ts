@@ -1,10 +1,11 @@
+import { identifyLayout, type BankLayout, type StatementContext } from './pb-templates';
 import type { PbEntryRecord } from '@/features/pb/types/pb.types';
 import { isValidIsoDate } from '@/lib/time/zoned-date';
 
-type ParsedRow = Omit<
+export type ParsedRow = Omit<
   PbEntryRecord,
   'id' | 'userId' | 'accountId' | 'duplicateKey' | 'isOverlap' | 'createdAt' | 'updatedAt'
->;
+> & { missingBalance?: boolean; valueDate?: string; layout?: BankLayout };
 
 const monthNumbers: Record<string, string> = {
   jan: '01',
@@ -53,6 +54,9 @@ export type OcrTextBlock = {
 };
 
 export type StatementColumn =
+  | 'valueDate'
+  | 'serial'
+  | 'branch'
   | 'date'
   | 'chequeNo'
   | 'bankName'
@@ -251,12 +255,23 @@ function parseRowsWithColumns(
   sourcePage: number,
   fallbackBankName: string,
   headerLine?: { y: number; items: PdfTextItem[] },
+  layout?: BankLayout,
 ): ParsedRow[] {
   const rows: ParsedRow[] = [];
+  let previousY = Infinity;
   for (const line of groupItems(items)) {
-    if (line === headerLine) continue;
+    if (headerLine && line.y >= headerLine.y) continue;
     const cells = getColumnValues(line.items, columns);
     const date = toIsoDate(cells.get('date') ?? '');
+    const previous = rows.at(-1);
+    if (!date && layout && previous && cells.size === 1 && cells.has('particulars') && previousY - line.y <= 18) {
+      const continuation = cells.get('particulars')!;
+      if (!/^(page\b|opening balance|closing balance|total\b|statement summary|end of)/i.test(continuation)) {
+        previous.particulars = [previous.particulars === 'Bank transaction' ? '' : previous.particulars, continuation].filter(Boolean).join(' ');
+        previousY = line.y;
+      }
+      continue;
+    }
     if (!date) continue;
     const hasMoneyValue = (['withdrawals', 'deposits', 'balance', 'amount', 'tds', 'netAmount'] as const)
       .some((column) => /\d/.test(cells.get(column) ?? ''));
@@ -269,17 +284,23 @@ function parseRowsWithColumns(
       (withdrawals > 0 ? withdrawals : deposits);
     const tds = parseMoney(cells.get('tds') ?? '');
     const direction = (cells.get('drCr') ?? line.items.map((item) => item.str).join(' ')).toUpperCase();
-    const drCr = /\bCR\b|CREDIT/.test(direction) || (deposits > 0 && withdrawals === 0) ? 'CR' : 'DR';
+    // A balance marked CR does not turn a withdrawal into a credit.
+    const drCr = withdrawals > 0 ? 'DR' : deposits > 0 || /\bCR\b|CREDIT/.test(direction) ? 'CR' : 'DR';
+    const valueDate = toIsoDate(cells.get('valueDate') ?? '');
+    previousY = line.y;
 
     rows.push({
       date,
+      ...(layout && { layout }),
+      ...(valueDate && { valueDate }),
       chequeNo: cells.get('chequeNo') ?? '',
       bankName: cells.get('bankName') || fallbackBankName,
       particulars: cells.get('particulars') || 'Bank transaction',
       withdrawals: withdrawals || (drCr === 'DR' ? amount : 0),
       deposits: deposits || (drCr === 'CR' ? amount : 0),
       drCr,
-      balance: parseMoney(cells.get('balance') ?? ''),
+      balance: parseAmount(cells.get('balance') ?? ''),
+      ...(!/\d/.test(cells.get('balance') ?? '') && { missingBalance: true }),
       amount,
       tds,
       netAmount: parseMoney(cells.get('netAmount') ?? '') || Math.max(amount - tds, 0),
@@ -295,9 +316,47 @@ export function parsePdfPageItems(
   sourceFileName: string,
   sourcePage: number,
   fallbackBankName: string,
+  context?: StatementContext,
 ): ParsedRow[] {
   const lines = groupItems(items);
+  let title = '';
+  for (const [index, line] of lines.entries()) {
+    let layout = identifyLayout(line.items, title);
+    let headerEnd = line;
+    const next = lines[index + 1];
+    // Stacked headings such as "Txn" above "Date" share a column, not a line.
+    if (!layout && next && line.y - next.y <= 18 &&
+        line.items.some(item => /txn|value|transaction|withdrawal/i.test(item.str)) &&
+        !next.items.some(item => /\d/.test(item.str))) {
+      const combined = [...line.items];
+      for (const item of next.items) {
+        const column = combined.findIndex(top => Math.abs(top.transform[4]! - item.transform[4]!) <= 8);
+        if (column < 0) combined.push(item);
+        else {
+          const top = combined[column]!;
+          combined[column] = { ...top, str: top.str + ' ' + item.str };
+        }
+      }
+      layout = identifyLayout(combined.sort((a, b) => a.transform[4]! - b.transform[4]!), title);
+      if (layout) headerEnd = next;
+    }
+    if (!layout) {
+      if (title.length < 500 && !line.items.some(item => pdfDatePattern.test(item.str))) {
+        title += ' ' + line.items.map(item => item.str).join(' ');
+      }
+      continue;
+    }
+    if (context) context.layout = layout;
+    return parseRowsWithColumns(items, layout.columns, sourceFileName, sourcePage,
+      fallbackBankName || layout.bankName, headerEnd, layout);
+  }
   const headerLine = lines.find((line) => parseStatementHeader(line.items) !== null);
+  if (!headerLine && context?.layout) {
+    const layout = context.layout;
+    const rows = parseRowsWithColumns(items, layout.columns, sourceFileName, sourcePage,
+      fallbackBankName || layout.bankName, undefined, layout);
+    if (rows.length) return rows;
+  }
   const columns = headerLine ? parseStatementHeader(headerLine.items) : null;
 
   if (!columns || !headerLine) {
@@ -378,8 +437,17 @@ export function parsePdfOcrPage(
   fallbackBankName: string,
   renderDpi: number,
   inheritedColumnLayout?: OcrColumnLayout,
+  context?: StatementContext,
 ): ParsedRow[] {
   const scale = 72 / renderDpi;
+  const positioned = blocks.flatMap(({ text, bounding_box: box }) => box ? [{
+    str: text, width: box.width * scale,
+    transform: [1, 0, 0, 1, box.x * scale, -(box.y + box.height / 2) * scale],
+  }] : []);
+  if (positioned.length && (context?.layout || /balance/i.test(pageText))) {
+    const rows = parsePdfPageItems(positioned, sourceFileName, sourcePage, fallbackBankName, context);
+    if (rows[0]?.layout) return rows;
+  }
   const headerLayout = findOcrHeaderLayout(blocks, renderDpi);
   const columnLayout = headerLayout && (
     !inheritedColumnLayout || headerLayout.columns.size >= inheritedColumnLayout.size
@@ -415,7 +483,7 @@ export function parsePdfOcrPage(
 }
 
 function parseAmount(value: string): number {
-  const negative = value.includes('-') || (value.includes('(') && value.includes(')'));
+  const negative = /dr\.?$/i.test(value.trim()) || value.includes('-') || (value.includes('(') && value.includes(')'));
   const normalized = value.replace(/[^\d.]/g, '');
   const amount = Number(normalized);
   return Number.isFinite(amount) ? (negative ? -amount : amount) : 0;
@@ -425,7 +493,7 @@ function extractAmounts(line: string): number[] {
   const matches = line.match(/(?:₹|INR)?\s*-?\(?[\d][\d,]*(?:\.\d{1,2})?\)?/gi) ?? [];
   return matches
     .map((value) => parseAmount(value))
-    .filter((value) => value > 0);
+    .filter(Number.isFinite);
 }
 
 export function parsePdfStatementText(text: string, sourceFileName: string): ParsedRow[] {
@@ -454,9 +522,9 @@ export function parsePdfStatementText(text: string, sourceFileName: string): Par
     if (amounts.length === 0) continue;
 
     const drCr = /\bCR\b|CREDIT/i.test(upper) ? 'CR' : 'DR';
-    const balance = amounts.at(-1) ?? 0;
+    const balance = amounts.length > 1 ? amounts.at(-1)! : 0;
     const amountCandidates = amounts.length > 1 ? amounts.slice(0, -1) : amounts;
-    const amount = amountCandidates.at(-1) ?? 0;
+    const amount = Math.abs(amountCandidates.at(-1) ?? 0);
     const withdrawals = drCr === 'DR' ? amount : 0;
     const deposits = drCr === 'CR' ? amount : 0;
     const particulars = withoutCheque
@@ -474,6 +542,7 @@ export function parsePdfStatementText(text: string, sourceFileName: string): Par
       deposits,
       drCr,
       balance,
+      ...(amounts.length < 2 && { missingBalance: true }),
       amount,
       tds: 0,
       netAmount: Math.max(amount - 0, 0),

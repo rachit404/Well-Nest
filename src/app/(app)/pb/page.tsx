@@ -1,5 +1,6 @@
+import './passbook.css';
 import type { Metadata } from 'next';
-import { PageHeader } from '@/components/layout/page-header';
+import { PbDisplay } from '@/features/pb/components/PbDisplay';
 import { PbWorkspace } from '@/features/pb/components/PbWorkspace';
 import { listDeletedPbAccounts, listPbAccounts, listPbEntries } from '@/features/pb/services/pb.service';
 import { requireUser } from '@/lib/auth/session';
@@ -19,18 +20,13 @@ export default async function PbPage() {
   ]);
 
   return (
-    <div className="flex flex-col">
-      <PageHeader
-        title="PassBook"
-        description="Upload and manage bank statement entries across multiple bank accounts."
-        descriptionMode="hover"
-      />
+    <PbDisplay>
       <PbWorkspace
         accounts={accounts}
         deletedAccounts={deletedAccounts}
         entries={entries}
         advanced={mode === 'advanced'}
       />
-    </div>
+    </PbDisplay>
   );
 }

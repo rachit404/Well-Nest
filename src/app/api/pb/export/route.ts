@@ -1,10 +1,10 @@
+import { pbExcelFilename } from '@/features/pb/lib/pb-filename';
+import { pbWorkbook } from '@/features/pb/lib/pb-export';
 import * as XLSX from 'xlsx';
 import { getCurrentUser } from '@/lib/auth/session';
 import { listPbEntries } from '@/features/pb/services/pb.service';
 
 export const runtime = 'nodejs';
-
-const COLUMNS = ['DATE', 'CHQUE NO.', 'BANK NAME', 'PARTICULARS', 'WITHDRAWLS', 'DEPOSITS', 'DR/CR', 'BALANCE', 'AMOUNT', 'TDS', 'Net Amt'] as const;
 
 export async function GET(request: Request) {
   const user = await getCurrentUser();
@@ -23,26 +23,7 @@ export async function GET(request: Request) {
 
   const entries = await listPbEntries(user.id, accountId, startDate, endDate);
 
-  const rows = entries.map((entry) => ({
-    DATE: entry.date,
-    'CHQUE NO.': entry.chequeNo,
-    'BANK NAME': entry.bankName,
-    PARTICULARS: entry.particulars,
-    WITHDRAWLS: entry.withdrawals,
-    DEPOSITS: entry.deposits,
-    'DR/CR': entry.drCr,
-    BALANCE: entry.balance,
-    AMOUNT: entry.amount,
-    TDS: entry.tds,
-    'Net Amt': entry.netAmount,
-  }));
-
-  const sheet = XLSX.utils.aoa_to_sheet([
-    [...COLUMNS],
-    ...rows.map((row) => COLUMNS.map((col) => row[col])),
-  ]);
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, sheet, 'PB');
+  const { sheet, workbook } = pbWorkbook(entries);
 
   if (format === 'csv') {
     const csv = XLSX.utils.sheet_to_csv(sheet);
@@ -58,7 +39,7 @@ export async function GET(request: Request) {
   return new Response(buffer, {
     headers: {
       'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'Content-Disposition': 'attachment; filename="PB-bank-statement.xlsx"',
+      'Content-Disposition': `attachment; filename="${pbExcelFilename(entries)}"`,
     },
   });
 }

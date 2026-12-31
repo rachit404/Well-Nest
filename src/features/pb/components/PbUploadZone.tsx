@@ -1,13 +1,13 @@
 'use client';
 
 import { useState, type DragEvent } from 'react';
-import { Check, FileText, LoaderCircle, TriangleAlert, UploadCloud } from 'lucide-react';
+import { Check, FileText, LoaderCircle, TriangleAlert, FileSearch } from 'lucide-react';
 
 export type PbUploadFile = {
   id: number;
   name: string;
   size: number;
-  status: 'queued' | 'uploading' | 'complete' | 'failed';
+  status: 'queued' | 'reading' | 'complete' | 'failed';
 };
 
 function formatFileSize(size: number): string {
@@ -17,14 +17,13 @@ function formatFileSize(size: number): string {
 }
 
 type Props = {
-  accountsCount: number;
   isPending: boolean;
   files: PbUploadFile[];
   onSelectFiles: (files: File[]) => void;
 };
 
-/** Drag-and-drop / browse control for uploading a bank statement PDF. */
-export function PbUploadZone({ accountsCount, isPending, files, onSelectFiles }: Props) {
+/** Drag-and-drop / browse control for reading a bank statement. */
+export function PbUploadZone({ isPending, files, onSelectFiles }: Props) {
   const [dragging, setDragging] = useState(false);
   const [hovered, setHovered] = useState(false);
 
@@ -48,8 +47,8 @@ export function PbUploadZone({ accountsCount, isPending, files, onSelectFiles }:
         onDrop={handleDrop}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
-        aria-label="PDF statement drop area"
-        className={`group relative flex min-h-28 flex-1 flex-col items-center justify-center gap-2 rounded-lg p-3 text-center transition-all ${dragging ? 'bg-accent-soft' : 'bg-muted/20 hover:bg-muted/40'} ${isPending || accountsCount === 0 ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'}`}
+        aria-label="Statement file drop area"
+        className={`group relative flex min-h-28 flex-1 flex-col items-center justify-center gap-2 rounded-lg p-3 text-center focus-within:ring-2 focus-within:ring-accent motion-safe:transition-colors ${dragging ? 'bg-accent-soft' : 'bg-muted/20 hover:bg-muted/40'} ${isPending ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'}`}
       >
         <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
           <rect
@@ -63,40 +62,42 @@ export function PbUploadZone({ accountsCount, isPending, files, onSelectFiles }:
           />
         </svg>
         <input
+          id="pb-open"
+          aria-keyshortcuts="Alt+Shift+O"
           type="file"
-          accept="application/pdf,.pdf"
+          accept=".pdf,.doc,.docx"
           multiple
-          disabled={isPending || accountsCount === 0}
-          className="hidden"
+          disabled={isPending}
+          className="sr-only"
           onChange={(event) => {
             onSelectFiles(Array.from(event.currentTarget.files ?? []));
             event.currentTarget.value = '';
           }}
         />
         <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
-          <UploadCloud aria-hidden="true" className="size-4" />
+          <FileSearch aria-hidden="true" className="size-4" />
         </span>
         <div>
-          <p className="text-xs font-semibold">Drag and drop PDF statements</p>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">or browse from your device · up to 15 MB each</p>
+          <p className="text-xs font-semibold">Drop a PDF, DOC or DOCX</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">or browse · up to 15 MB each</p>
+          <p className="mt-2 text-xs text-accent">Processed on this device only</p>
         </div>
-        {accountsCount === 0 ? <p className="text-[11px] text-muted-foreground">Add an account first.</p> : null}
       </label>
       {files.length > 0 ? (
-        <ul aria-label="Recent uploads" className="flex flex-col gap-1.5">
+        <ul aria-label="Local files" className="flex flex-col gap-1.5">
           {files.map((file) => (
             <li key={file.id} className="flex min-w-0 items-center gap-2 rounded-md border border-border bg-muted/30 px-2.5 py-2">
               <FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[11px] font-medium">{file.name}</span>
                 <span className="block text-[10px] text-muted-foreground">
-                  {formatFileSize(file.size)} · {file.status === 'complete' ? 'Uploaded' : file.status === 'failed' ? 'Failed' : file.status === 'uploading' ? 'Processing' : 'Queued'}
+                  {formatFileSize(file.size)} · {file.status === 'complete' ? 'Read locally' : file.status === 'failed' ? 'Failed' : file.status === 'reading' ? 'Processing' : 'Queued'}
                 </span>
               </span>
-              {file.status === 'complete' ? <Check aria-label="Upload complete" className="size-4 shrink-0 text-success" /> : null}
-              {file.status === 'failed' ? <TriangleAlert aria-label="Upload failed" className="size-4 shrink-0 text-danger" /> : null}
-              {file.status === 'queued' || file.status === 'uploading' ? (
-                <LoaderCircle aria-label={file.status === 'queued' ? 'Queued' : 'Processing'} className={`size-4 shrink-0 text-accent ${file.status === 'uploading' ? 'animate-spin' : ''}`} />
+              {file.status === 'complete' ? <Check aria-label="Reading complete" className="size-4 shrink-0 text-success" /> : null}
+              {file.status === 'failed' ? <TriangleAlert aria-label="Reading failed" className="size-4 shrink-0 text-danger" /> : null}
+              {file.status === 'queued' || file.status === 'reading' ? (
+                <LoaderCircle aria-label={file.status === 'queued' ? 'Queued' : 'Processing'} className={`size-4 shrink-0 text-accent ${file.status === 'reading' ? 'motion-safe:animate-spin' : ''}`} />
               ) : null}
             </li>
           ))}

@@ -32,6 +32,10 @@ function createSyntheticStatementPdf(): Uint8Array {
     { x: 890, y: 695, text: '0.00' },
     { x: 940, y: 695, text: '1,250.00' },
   ];
+  return statementPdf(cells);
+}
+
+function statementPdf(cells: { x: number; y: number; text: string }[]) {
   const commands = cells
     .map(({ x, y, text }) => `BT /F1 9 Tf 1 0 0 1 ${x} ${y} Tm (${text}) Tj ET`)
     .join('\n');
@@ -261,4 +265,75 @@ describe('parsePdfStatementText', () => {
 
     expect(rows).toEqual([]);
   });
+});
+
+describe('bank statement layouts', () => {
+  const layouts = [
+    ['HDFC Bank', ['Date', 'Narration', 'Chq./Ref.No.', 'Value Dt', 'Withdrawal Amt.', 'Deposit Amt.', 'Closing Balance']],
+    ['State Bank of India', ['Txn Date', 'Value Date', 'Description', 'Ref No./Cheque No.', 'Debit', 'Credit', 'Balance']],
+    ['ICICI Bank', ['S No.', 'Value Date', 'Transaction Date', 'Cheque Number', 'Transaction Remarks', 'Withdrawal Amount', 'Deposit Amount', 'Balance']],
+    ['Axis Bank', ['Tran Date', 'Chq No', 'Particulars', 'Withdrawal', 'Deposit', 'Balance', 'Branch Code']],
+    ['Indian Bank', ['Date', 'Particulars', 'Chq No', 'Withdrawals', 'Deposits', 'Balance']],
+  ] as const;
+  const fields: Record<string, string> = {
+    'S No.': '1', 'Branch Code': '9900', 'Date': '03/04/26', 'Tran Date': '03/04/2026',
+    'Txn Date': '03 Apr 2026', 'Transaction Date': '03/04/2026', 'Value Date': '04/04/2026', 'Value Dt': '04/04/26',
+    'Chq No': '001234', 'Chq./Ref.No.': '001234', 'Ref No./Cheque No.': '001234', 'Cheque Number': '001234',
+    'Description': 'Metro', 'Narration': 'Metro', 'Transaction Remarks': 'Metro', 'Particulars': 'Metro',
+    'Withdrawal': '30.25', 'Withdrawal Amt.': '30.25', 'Withdrawal Amount': '30.25', 'Withdrawals': '30.25', 'Debit': '30.25',
+    'Balance': '10.25 Dr', 'Closing Balance': '-10.25',
+  };
+
+  it.each(layouts)('extracts %s columns from a synthetic PDF and carries them to the next page', async (bank, headings) => {
+    const cells: { x: number; y: number; text: string }[] = [{ x: 15, y: 760, text: bank }];
+    headings.forEach((text, i) => {
+      const x = 15 + i * 118;
+      cells.push({ x, y: 720, text });
+      if (fields[text]) cells.push({ x, y: 700, text: fields[text]! });
+      if (fields[text] === 'Metro') cells.push({ x, y: 688, text: 'Rail pass' });
+    });
+    const task = pdfjs.getDocument({ data: statementPdf(cells), useWorkerFetch: false });
+    try {
+      const page = await (await task.promise).getPage(1);
+      const items = (await page.getTextContent()).items.flatMap(item => 'str' in item ? [item] : []);
+      const context = {};
+      const rows = parsePdfPageItems(items, 'demo.pdf', 1, '', context);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        bankName: bank, layout: { name: bank }, date: '2026-04-03', chequeNo: '001234',
+        particulars: 'Metro Rail pass', balance: -10.25, drCr: 'DR', withdrawals: 30.25, deposits: 0,
+      });
+      if (headings.some(h => h.startsWith('Value'))) expect(rows[0]?.valueDate).toBe('2026-04-04');
+      const next = items.filter(item => item.transform[5] <= 700);
+      expect(parsePdfPageItems(next, 'demo.pdf', 2, '', context)[0]).toMatchObject({
+        sourcePage: 2, date: '2026-04-03', withdrawals: 30.25, balance: -10.25,
+      });
+    } finally {
+      await task.destroy();
+    }
+  });
+});
+
+it('maps stacked SBI headings and keeps the transaction direction separate from a debit balance', () => {
+  const lines = [
+    ['Txn', 'Value', 'Description', 'Ref No', 'Debit', 'Credit', 'Balance'],
+    ['Date', 'Date', '', 'Cheque No', '', '', ''],
+    ['12 Jan 2026', '13 Jan 2026', 'Interest', '00098', '', '25.50', '100.00 Dr'],
+  ];
+  const items = lines.flatMap((line, y) => line.map((str, x) => ({ str, transform: [1, 0, 0, 1, x * 95, 720 - 12 * y] })));
+  expect(parsePdfPageItems(items, 'stacked.pdf', 1, '')).toMatchObject([{
+    layout: { name: 'State Bank of India' }, date: '2026-01-12', valueDate: '2026-01-13',
+    bankName: '', drCr: 'CR', deposits: 25.5, withdrawals: 0, balance: -100, chequeNo: '00098',
+  }]);
+});
+
+it('keeps unknown layouts on the general parser even if a merchant contains a bank name', () => {
+  const lines = [
+    ['Date', 'Particulars', 'Withdrawals', 'Deposits', 'Balance'],
+    ['12 Jan 2026', 'Indian Bank transfer', '120', '', '880.00 Cr'],
+  ];
+  const items = lines.flatMap((line, y) => line.map((str, x) => ({ str, transform: [1, 0, 0, 1, x * 95, 720 - 12 * y] })));
+  const rows = parsePdfPageItems(items, 'unknown.pdf', 1, '');
+  expect(rows[0]?.layout).toBeUndefined();
+  expect(rows[0]).toMatchObject({ bankName: '', drCr: 'DR', deposits: 0, withdrawals: 120, balance: 880 });
 });

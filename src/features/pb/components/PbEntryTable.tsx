@@ -7,10 +7,11 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { SelectInput, TextInput } from '@/components/ui/form-controls';
+import { PbInsights } from './PbInsights';
 import { PbAccountSettingsDialog } from '@/features/pb/components/PbAccountSettingsDialog';
 import { PbBulkDeleteDialog } from '@/features/pb/components/PbBulkDeleteDialog';
 import { PbEntryDialog } from '@/features/pb/components/PbEntryDialog';
-import { formatStatementAmount } from '@/features/pb/lib/format';
+import { PbPrint, usePbAmounts } from './PbDisplay';
 import { deletePbEntryAction } from '@/features/pb/actions';
 import type { PbAccountRecord, PbEntryRecord } from '@/features/pb/types/pb.types';
 
@@ -41,6 +42,8 @@ const pageSizeOptions = [10, 25, 50, 100];
 
 /** Filterable, sortable, paginated statement-entry table for the selected account. */
 export function PbEntryTable({ entries, accounts, deletedAccounts, selectedAccountId, onAccountChange, advanced }: Props) {
+  const { hidden, money: formatStatementAmount } = usePbAmounts();
+  const [expanded, setExpanded] = useState<string | null>(null);
   const [tableFromDate, setTableFromDate] = useState('');
   const [tableToDate, setTableToDate] = useState('');
   const [tableSearch, setTableSearch] = useState('');
@@ -123,12 +126,13 @@ export function PbEntryTable({ entries, accounts, deletedAccounts, selectedAccou
 
   return (
     <section aria-labelledby="pb-entries-heading" className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id="pb-entries-heading" className="text-base font-semibold tracking-tight">Statement entries</h2>
+          <h2 id="pb-entries-heading" className="text-base font-semibold tracking-tight">Saved statement entries</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">Edit any row to correct a statement reading.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <PbPrint source="saved" rows={sortedEntries} account={accounts.find(account => account.id === selectedAccountId)?.accountName} />
           {advanced && entries.length > 0 ? (
             <PbBulkDeleteDialog count={entries.length} triggerLabel="Delete all entries" />
           ) : null}
@@ -143,6 +147,7 @@ export function PbEntryTable({ entries, accounts, deletedAccounts, selectedAccou
             <span className="relative">
               <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <TextInput
+                id="pb-search-saved"
                 type="search"
                 value={tableSearch}
                 onChange={(event) => { setTableSearch(event.target.value); setCurrentPage(1); }}
@@ -204,6 +209,14 @@ export function PbEntryTable({ entries, accounts, deletedAccounts, selectedAccou
         </div>
       </div>
 
+      {advanced && entries.length > 0 && <details className="rounded-xl border border-border bg-surface p-3">
+        <summary className="cursor-pointer text-sm font-medium text-accent">Saved account analytics</summary>
+        <div className="mt-3">
+          <PbInsights key={selectedAccountId} rows={tableFilteredEntries} source="Saved" />
+          {!tableFilteredEntries.length && <p className="text-sm text-muted-foreground">No entries match the table filters.</p>}
+        </div>
+      </details>}
+
       {tableFilteredEntries.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-surface px-5 py-10 text-center">
           <span className="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
@@ -215,7 +228,7 @@ export function PbEntryTable({ entries, accounts, deletedAccounts, selectedAccou
             </p>
             <p className="mt-1 max-w-md text-xs text-muted-foreground">
               {entries.length === 0
-                ? 'Add an account, upload a bank statement PDF, or enter your first transaction manually. Scanned PDFs use the local OCR service.'
+                ? 'Add an account and enter your first transaction, or drop a statement above for a local preview.'
                 : 'Adjust or clear the search and date filters to see matching statement entries.'}
             </p>
           </div>
@@ -233,15 +246,28 @@ export function PbEntryTable({ entries, accounts, deletedAccounts, selectedAccou
           </div>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-border bg-surface">
-          <table className="w-full min-w-[92rem] text-left text-xs">
+        <div className="pb-transactions pb-saved overflow-x-auto rounded-xl border border-border bg-surface">
+          <div className="mb-2 flex items-center justify-between gap-2 text-xs sm:hidden">
+            <label htmlFor="pb-sort">Sort saved entries</label>
+            <select id="pb-sort" className="h-8 rounded-md border border-border bg-surface px-2" value={sortKey ?? ''}
+              onChange={event => sortBy(event.target.value as SortKey)}>
+              <option value="" disabled>Choose column</option>
+              {Object.entries({ date: 'Date', chequeNo: 'Cheque', bankName: 'Bank', particulars: 'Description',
+                withdrawals: 'Money out', deposits: 'Money in', drCr: 'Direction', balance: 'Balance',
+                amount: 'Amount', tds: 'TDS', netAmount: 'Net amount' }).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+            </select>
+            <Button size="sm" className="h-8!" variant="secondary" disabled={!sortKey} onClick={() => sortKey && sortBy(sortKey)}>
+              {sortDirection === 'asc' ? 'Ascending' : 'Descending'}
+            </Button>
+          </div>
+          <table className="w-full text-left text-xs">
             <thead className="bg-muted/70 text-[11px] uppercase tracking-wide text-muted-foreground">
               <tr>
                 <SortableHeader label="DATE" column="date" activeColumn={sortKey} direction={sortDirection} onSort={sortBy} />
-                <SortableHeader label="CHQUE NO." column="chequeNo" activeColumn={sortKey} direction={sortDirection} onSort={sortBy} />
+                <SortableHeader label="Cheque" column="chequeNo" activeColumn={sortKey} direction={sortDirection} onSort={sortBy} />
                 <SortableHeader label="BANK NAME" column="bankName" activeColumn={sortKey} direction={sortDirection} onSort={sortBy} />
                 <SortableHeader label="PARTICULARS" column="particulars" activeColumn={sortKey} direction={sortDirection} onSort={sortBy} />
-                <SortableHeader label="WITHDRAWLS" column="withdrawals" activeColumn={sortKey} direction={sortDirection} onSort={sortBy} />
+                <SortableHeader label="WITHDRAWALS" column="withdrawals" activeColumn={sortKey} direction={sortDirection} onSort={sortBy} />
                 <SortableHeader label="DEPOSITS" column="deposits" activeColumn={sortKey} direction={sortDirection} onSort={sortBy} />
                 <SortableHeader label="DR/CR" column="drCr" activeColumn={sortKey} direction={sortDirection} onSort={sortBy} />
                 <SortableHeader label="BALANCE" column="balance" activeColumn={sortKey} direction={sortDirection} onSort={sortBy} />
@@ -253,25 +279,29 @@ export function PbEntryTable({ entries, accounts, deletedAccounts, selectedAccou
             </thead>
             <tbody className="divide-y divide-border">
               {pageEntries.map((entry) => (
-                <tr key={entry.id} className={`group ${entry.isOverlap ? 'bg-warning-soft/60' : 'hover:bg-muted/30'}`}>
-                  <td className="whitespace-nowrap px-3 py-2.5">
+                <tr key={entry.id} data-expanded={expanded === entry.id} className={`group ${entry.isOverlap ? 'bg-warning-soft/60' : 'hover:bg-muted/30'}`}>
+                  <td data-wide="" className="whitespace-nowrap px-3 py-2.5">
                     {entry.date}
+                    <button type="button" className="float-right min-h-8 cursor-pointer rounded-md bg-accent-soft px-2 text-xs text-accent sm:hidden"
+                      aria-expanded={expanded === entry.id} onClick={() => setExpanded(expanded === entry.id ? null : entry.id)}>
+                      {expanded === entry.id ? 'Less' : 'Details'}
+                    </button>
                     {entry.isOverlap ? <span className="ml-1.5 rounded-full bg-warning-soft px-1.5 py-0.5 text-[10px] font-medium text-warning">Overlap</span> : null}
                   </td>
-                  <td className="px-3 py-2.5">{entry.chequeNo || '—'}</td>
-                  <td className="px-3 py-2.5">{entry.bankName || '—'}</td>
-                  <td className="max-w-64 truncate px-3 py-2.5" title={entry.particulars}>{entry.particulars || '—'}</td>
-                  <td className={`whitespace-nowrap px-3 py-2.5 tabular-nums ${entry.withdrawals > 0 ? 'text-danger' : 'text-muted-foreground'}`}>{formatStatementAmount(entry.withdrawals)}</td>
-                  <td className={`whitespace-nowrap px-3 py-2.5 tabular-nums ${entry.deposits > 0 ? 'text-success' : 'text-muted-foreground'}`}>{formatStatementAmount(entry.deposits)}</td>
-                  <td className="px-3 py-2.5">{entry.drCr}</td>
-                  <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{formatStatementAmount(entry.balance)}</td>
-                  <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{formatStatementAmount(entry.amount)}</td>
-                  <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{formatStatementAmount(entry.tds)}</td>
-                  <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{formatStatementAmount(entry.netAmount)}</td>
+                  <td data-label="Cheque / reference" className="px-3 py-2.5">{entry.chequeNo || '—'}</td>
+                  <td data-label="Bank" className="px-3 py-2.5">{entry.bankName || '—'}</td>
+                  <td data-wide="" data-description="" className="max-w-64 truncate px-3 py-2.5" title={entry.particulars}>{entry.particulars || '—'}</td>
+                  <td data-label="Money out" className={`whitespace-nowrap px-3 py-2.5 tabular-nums ${entry.withdrawals > 0 ? 'text-danger' : 'text-muted-foreground'}`}>{formatStatementAmount(entry.withdrawals)}</td>
+                  <td data-label="Money in" className={`whitespace-nowrap px-3 py-2.5 tabular-nums ${entry.deposits > 0 ? 'text-success' : 'text-muted-foreground'}`}>{formatStatementAmount(entry.deposits)}</td>
+                  <td data-label="Direction" className="px-3 py-2.5">{entry.drCr}</td>
+                  <td data-label="Balance" className="whitespace-nowrap px-3 py-2.5 tabular-nums">{formatStatementAmount(entry.balance)}</td>
+                  <td data-label="Amount" className="whitespace-nowrap px-3 py-2.5 tabular-nums">{formatStatementAmount(entry.amount)}</td>
+                  <td data-label="TDS" className="whitespace-nowrap px-3 py-2.5 tabular-nums">{formatStatementAmount(entry.tds)}</td>
+                  <td data-label="Net amount" className="whitespace-nowrap px-3 py-2.5 tabular-nums">{formatStatementAmount(entry.netAmount)}</td>
                   {advanced && (
-                    <td className="px-3 py-1.5">
+                    <td data-wide="" data-actions="" className="px-3 py-1.5">
                       <div className="flex items-center gap-1.5">
-                        <PbEntryDialog accounts={accounts} entry={entry} defaultAccountId={selectedAccountId} />
+                        {!hidden && <PbEntryDialog accounts={accounts} entry={entry} defaultAccountId={selectedAccountId} />}
                         <EntryDeleteButton entry={entry} />
                       </div>
                     </td>
@@ -284,13 +314,13 @@ export function PbEntryTable({ entries, accounts, deletedAccounts, selectedAccou
                 <td colSpan={4} className="px-3 py-3">
                   Totals · {tableFilteredEntries.length} matching rows
                 </td>
-                <td className={`whitespace-nowrap px-3 py-3 tabular-nums ${filteredTotals.withdrawals > 0 ? 'text-danger' : ''}`}>{formatStatementAmount(filteredTotals.withdrawals)}</td>
-                <td className={`whitespace-nowrap px-3 py-3 tabular-nums ${filteredTotals.deposits > 0 ? 'text-success' : ''}`}>{formatStatementAmount(filteredTotals.deposits)}</td>
-                <td className="px-3 py-3">—</td>
-                <td className="whitespace-nowrap px-3 py-3 tabular-nums">{latestBalance ? formatStatementAmount(latestBalance.balance) : '—'}</td>
-                <td className="whitespace-nowrap px-3 py-3 tabular-nums">{formatStatementAmount(filteredTotals.amount)}</td>
-                <td className="whitespace-nowrap px-3 py-3 tabular-nums">{formatStatementAmount(filteredTotals.tds)}</td>
-                <td className="whitespace-nowrap px-3 py-3 tabular-nums">{formatStatementAmount(filteredTotals.netAmount)}</td>
+                <td data-label="Money out" className={`whitespace-nowrap px-3 py-3 tabular-nums ${filteredTotals.withdrawals > 0 ? 'text-danger' : ''}`}>{formatStatementAmount(filteredTotals.withdrawals)}</td>
+                <td data-label="Money in" className={`whitespace-nowrap px-3 py-3 tabular-nums ${filteredTotals.deposits > 0 ? 'text-success' : ''}`}>{formatStatementAmount(filteredTotals.deposits)}</td>
+                <td className="px-3 py-3 max-sm:hidden!">—</td>
+                <td data-label="Latest balance" className="whitespace-nowrap px-3 py-3 tabular-nums">{latestBalance ? formatStatementAmount(latestBalance.balance) : '—'}</td>
+                <td data-label="Amount" className="whitespace-nowrap px-3 py-3 tabular-nums">{formatStatementAmount(filteredTotals.amount)}</td>
+                <td data-label="TDS" className="whitespace-nowrap px-3 py-3 tabular-nums">{formatStatementAmount(filteredTotals.tds)}</td>
+                <td data-label="Net amount" className="whitespace-nowrap px-3 py-3 tabular-nums">{formatStatementAmount(filteredTotals.netAmount)}</td>
                 {advanced && <td />}
               </tr>
               <tr>
@@ -349,7 +379,7 @@ function EntryDeleteButton({ entry }: { entry: PbEntryRecord }) {
         type="button"
         onClick={() => setIsOpen(true)}
         aria-label={`Delete entry${entry.particulars ? `: ${entry.particulars}` : ''}`}
-        className="flex size-9 cursor-pointer items-center justify-center rounded-md border border-border bg-surface shadow-sm transition-colors hover:border-danger hover:text-danger hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className="flex size-8 cursor-pointer items-center justify-center rounded-md border border-border bg-surface shadow-sm transition-colors hover:border-danger hover:text-danger hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         <Trash2 aria-hidden="true" className="size-4" />
       </button>
