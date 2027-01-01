@@ -7,19 +7,17 @@ import { Button, type ButtonSize } from '@/components/ui/button';
 import { TextInput } from '@/components/ui/form-controls';
 import { createPbAccountAction } from '@/features/pb/actions';
 
-function isErrorResult(result: { ok: boolean; error?: string }): result is { ok: false; error: string } {
-  return !result.ok && 'error' in result;
-}
+type AccountCreated = { onCreated?: (id: string) => void };
 
-export function PbAccountDialog({ triggerSize }: { triggerSize?: ButtonSize } = {}) {
+export function PbAccountDialog({ triggerSize, onCreated }: AccountCreated & { triggerSize?: ButtonSize } = {}) {
   return (
     <ActionDialog triggerLabel="Add bank account" triggerVariant="secondary" triggerSize={triggerSize} title="Add bank account" description="Create a separate PB account for each bank statement account.">
-      {(close) => <PbAccountForm onClose={close} />}
+      {(close) => <PbAccountForm onClose={close} onCreated={onCreated} />}
     </ActionDialog>
   );
 }
 
-function PbAccountForm({ onClose }: { onClose: () => void }) {
+function PbAccountForm({ onClose, onCreated }: AccountCreated & { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -36,8 +34,11 @@ function PbAccountForm({ onClose }: { onClose: () => void }) {
             bankName: form.get('bankName'),
             accountNumber: form.get('accountNumber'),
           });
-          if (isErrorResult(result)) setError(result.error);
-          else onClose();
+          if (!result.ok) setError(result.error);
+          else {
+            onCreated?.(result.accountId);
+            onClose();
+          }
         });
       }}
     >

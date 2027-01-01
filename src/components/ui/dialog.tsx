@@ -9,11 +9,13 @@ type DialogProps = {
   title: string;
   description?: string;
   size?: 'default' | 'wide';
+  busy?: boolean;
   children: ReactNode;
 };
 
 // Module-level so stacked dialogs keep the page locked until the last one closes.
 let openDialogCount = 0;
+let restoreScroll: (() => void) | undefined;
 
 /**
  * Freezes document scrolling and compensates for the vanishing scrollbar, so the page
@@ -38,7 +40,7 @@ function lockPageScroll(): () => void {
 }
 
 /** Native <dialog> gives focus trapping, Escape handling and the top layer for free. */
-export function Dialog({ open, onClose, title, description, size = 'default', children }: DialogProps) {
+export function Dialog({ open, onClose, title, description, size = 'default', busy = false, children }: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const descriptionId = useId();
@@ -52,20 +54,27 @@ export function Dialog({ open, onClose, title, description, size = 'default', ch
 
   useEffect(() => {
     if (!open) return;
-    openDialogCount += 1;
-    const unlock = lockPageScroll();
+    if (openDialogCount++ === 0) restoreScroll = lockPageScroll();
     return () => {
       openDialogCount -= 1;
-      if (openDialogCount === 0) unlock();
+      if (openDialogCount === 0) {
+        restoreScroll?.();
+        restoreScroll = undefined;
+      }
     };
   }, [open]);
 
   return (
     <dialog
       ref={dialogRef}
-      onClose={onClose}
+      aria-busy={busy}
+      onCancel={event => { if (event.target === event.currentTarget && busy) event.preventDefault(); }}
+      onClose={event => {
+        // React propagates nested dialog close events to the parent review.
+        if (event.target === event.currentTarget && open) onClose();
+      }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (!busy && event.target === event.currentTarget) onClose();
       }}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
@@ -78,6 +87,7 @@ export function Dialog({ open, onClose, title, description, size = 'default', ch
           type="button"
           onClick={onClose}
           aria-label="Close dialog"
+          disabled={busy}
           className="absolute right-4 top-4 inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           <X aria-hidden="true" className="size-4" />

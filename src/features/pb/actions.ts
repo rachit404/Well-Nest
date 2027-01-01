@@ -7,15 +7,19 @@ import * as pbService from '@/features/pb/services/pb.service';
 
 async function runPbAction(task: (userId: string) => unknown | Promise<unknown>): Promise<ActionResult> {
   const user = await requireUser();
-  const result = await runAction(async () => {
+  const result = await runAction('/pb', async () => {
     await Promise.resolve(task(user.id));
   });
   if (result.ok) revalidatePath('/pb', 'page');
   return result;
 }
 
-export async function createPbAccountAction(input: unknown): Promise<ActionResult> {
-  return runPbAction((userId) => pbService.createPbAccount(userId, input));
+export async function createPbAccountAction(input: unknown) {
+  let accountId = '';
+  const result = await runPbAction(async userId => {
+    accountId = (await pbService.createPbAccount(userId, input)).id;
+  });
+  return result.ok ? { ok: true as const, accountId } : result;
 }
 
 export async function schedulePbAccountDeletionAction(accountId: string): Promise<ActionResult> {

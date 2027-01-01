@@ -100,7 +100,7 @@ function PbEntryForm({ accounts, entry, defaultAccountId, onClose }: Props & { o
       ].map(({ name, label, value }) => (
         <label key={name} className="flex flex-col gap-1.5 text-sm font-medium">
           {label}
-          <TextInput name={name} type="number" min="0" step="0.01" defaultValue={String(value)} />
+          <TextInput name={name} type="number" min={name === 'balance' ? undefined : '0'} step="0.01" defaultValue={String(value)} />
         </label>
       ))}
       <label className="flex flex-col gap-1.5 text-sm font-medium">

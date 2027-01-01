@@ -1,3 +1,4 @@
+import { ActivityProvider } from '@/components/layout/activity';
 import type { ReactNode } from 'react';
 import { AppShell } from '@/components/layout/app-shell';
 import { requireUser } from '@/lib/auth/session';
@@ -9,7 +10,7 @@ export default async function AppLayout({ children }: Readonly<{ children: React
 
   return (
     <AppShell mode={mode}>
-      {children}
+      <ActivityProvider>{children}</ActivityProvider>
     </AppShell>
   );
 }

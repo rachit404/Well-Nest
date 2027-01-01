@@ -1,3 +1,4 @@
+import { apiRoute } from '@/lib/api/route';
 import { pbExcelFilename } from '@/features/pb/lib/pb-filename';
 import { pbWorkbook } from '@/features/pb/lib/pb-export';
 import * as XLSX from 'xlsx';
@@ -6,7 +7,7 @@ import { listPbEntries } from '@/features/pb/services/pb.service';
 
 export const runtime = 'nodejs';
 
-export async function GET(request: Request) {
+export const GET = apiRoute('/api/pb/export', 'GET', async (request: Request) => {
   const user = await getCurrentUser();
   if (!user) {
     return new Response(JSON.stringify({ error: 'Unauthorized' }), {
@@ -42,4 +43,4 @@ export async function GET(request: Request) {
       'Content-Disposition': `attachment; filename="${pbExcelFilename(entries)}"`,
     },
   });
-}
+});

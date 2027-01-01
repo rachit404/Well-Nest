@@ -39,11 +39,7 @@ export function LoginForm({ next, databaseUnavailable }: LoginFormProps) {
         const result = await loginAction({ ...values, next });
         if (!result.ok) setServerError(result.error);
         else router.replace(result.redirectTo);
-      } catch (error) {
-        console.error(
-          '[WellNest] Sign-in request failed:',
-          error instanceof Error ? error.name : 'unknown error',
-        );
+      } catch {
         setServerError('Sign-in could not be completed. Refresh the page and try again.');
       }
     });

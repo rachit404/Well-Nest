@@ -9,16 +9,18 @@ export function PbCorrectionDialog({ row, onSave, onClose }: {
   onClose: () => void;
 }) {
   return (
-    <Dialog open onClose={onClose} title="Correct transaction" description="Changes apply only to this local review and its Excel export.">
+    <Dialog open onClose={onClose} title="Correct transaction" description="Your changes stay in the review until you save to an account.">
       <form className="grid gap-4 text-sm" onSubmit={event => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
-        onSave(correctRow(row, String(data.get('date')), String(data.get('description')).trim(),
+        onSave(correctRow({ ...row, chequeNo: String(data.get('reference')).trim() },
+          String(data.get('date')), String(data.get('description')).trim(),
           data.get('direction') === 'CR' ? 'CR' : 'DR', Number(data.get('amount')),
           data.get('balance') === '' ? null : Number(data.get('balance'))));
       }}>
         <label>Date<TextInput type="date" name="date" required defaultValue={row.date} /></label>
-        <label>Description<TextInput name="description" required pattern=".*\S.*" defaultValue={row.particulars} /></label>
+        <label>Description<TextInput name="description" required maxLength={240} pattern=".*\S.*" defaultValue={row.particulars} /></label>
+        <label>Cheque / reference<TextInput name="reference" maxLength={40} defaultValue={row.chequeNo} /></label>
         <div className="grid grid-cols-2 gap-3">
           <label>Direction
             <select name="direction" defaultValue={row.drCr} className="h-9 w-full rounded-md border border-border bg-surface px-2">

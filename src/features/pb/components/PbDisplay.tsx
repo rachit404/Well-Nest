@@ -23,9 +23,12 @@ export function PbDisplay({ children }: { children: ReactNode }) {
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
       if (event.defaultPrevented || event.repeat || event.isComposing || event.metaKey || event.ctrlKey ||
-          document.querySelector('dialog[open], [role="listbox"]') ||
+          document.querySelector('[role="listbox"]') ||
           (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]'))) return;
       const key = event.key.toLowerCase();
+      const dialogs = document.querySelectorAll('dialog[open]');
+      if (dialogs.length && (dialogs.length !== 1 || !dialogs[0]?.querySelector('#pb-search-local') ||
+          !(key === '/' || (event.altKey && event.shiftKey && key === 'h')))) return;
       if (event.altKey && event.shiftKey && key === 'h') setHidden(value => !value);
       else if (event.altKey && event.shiftKey && key === 'o') document.getElementById('pb-open')?.click();
       else if (!event.altKey && key === '/') {
@@ -42,7 +45,7 @@ export function PbDisplay({ children }: { children: ReactNode }) {
 
   return (
     <Privacy.Provider value={hidden}>
-      <PageHeader title="PassBook" description="Review statements on this device or manage saved accounts." descriptionMode="hover" actions={
+      <PageHeader title="PassBook" description="Review and export without saving. Save sends the included transactions to your account. Closing the review keeps your draft until you leave or reload." descriptionMode="hover" actions={
         <div className="flex items-center gap-2">
           <Button variant="secondary" aria-pressed={hidden} aria-keyshortcuts="Alt+Shift+H" onClick={() => setHidden(value => !value)}>
             {hidden ? <Eye size={16} /> : <EyeOff size={16} />}{hidden ? 'Show amounts' : 'Hide amounts'}

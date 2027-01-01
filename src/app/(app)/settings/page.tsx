@@ -1,3 +1,4 @@
+import { ActivitySettings } from '@/components/layout/activity';
 import type { Metadata } from 'next';
 import { ModeSwitcher } from '@/components/layout/mode-switcher';
 import { PageHeader } from '@/components/layout/page-header';
@@ -66,6 +67,7 @@ export default async function SettingsPage() {
 
       <section aria-labelledby="data-heading" className="flex flex-col gap-4">
         <h2 id="data-heading" className="text-xl font-medium">Your data</h2>
+        <ActivitySettings />
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-surface p-5">
           <div>
             <p className="font-medium">Download a JSON export</p>

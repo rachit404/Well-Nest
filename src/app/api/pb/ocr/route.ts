@@ -1,9 +1,11 @@
+import { unstable_rethrow } from 'next/navigation';
+import { apiRoute } from '@/lib/api/route';
 import { getCurrentUser } from '@/lib/auth/session';
 import { getPbDevOcr } from '@/lib/config/env';
 import { LocalOcrCleanupError, recognizePdfWithLocalOcr } from '@/features/pb/services/local-ocr.service';
 
 // Temporary recognition only. No account selection, ledger writes or original filename.
-export async function POST(request: Request) {
+export const POST = apiRoute('/api/pb/ocr', 'POST', async (request: Request) => {
   const host = request.headers.get('host');
   const config = getPbDevOcr(host);
   if (!config || config.mode === 'tesseract') return new Response(null, { status: 404 });
@@ -23,6 +25,7 @@ export async function POST(request: Request) {
     const result = await recognizePdfWithLocalOcr('statement.pdf', bytes, request.signal);
     return Response.json(result, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
+    unstable_rethrow(error);
     return new Response(null, { status: error instanceof LocalOcrCleanupError ? 409 : 503 });
   }
-}
+});

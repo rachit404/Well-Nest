@@ -9,7 +9,7 @@ import * as taskService from '@/features/tasks/services/task.service';
 async function runTaskAction(task: (userId: string, today: string) => Promise<void>): Promise<ActionResult> {
   const user = await requireUser();
   const today = todayInTimeZone(user.timezone);
-  const result = await runAction(() => task(user.id, today));
+  const result = await runAction('/tasks', () => task(user.id, today));
   if (result.ok) revalidatePath('/', 'layout');
   return result;
 }

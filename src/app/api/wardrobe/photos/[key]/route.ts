@@ -1,3 +1,6 @@
+import { unstable_rethrow } from 'next/navigation';
+import { apiRoute } from '@/lib/api/route';
+import { dependency } from '@/lib/logging/server';
 import { NextResponse } from 'next/server';
 import { requireUser } from '@/lib/auth/session';
 import { readPhoto } from '@/lib/storage/photo-storage';
@@ -5,7 +8,7 @@ import { isOwnedPhoto } from '@/features/wardrobe/services/wardrobe.service';
 
 type PhotoRouteContext = { params: Promise<{ key: string }> };
 
-export async function GET(_request: Request, { params }: PhotoRouteContext) {
+export const GET = apiRoute('/api/wardrobe/photos/[key]', 'GET', async (_request: Request, { params }: PhotoRouteContext) => {
   const user = await requireUser();
   const { key } = await params;
 
@@ -14,7 +17,7 @@ export async function GET(_request: Request, { params }: PhotoRouteContext) {
   }
 
   try {
-    const { bytes, mimeType } = await readPhoto(key);
+    const { bytes, mimeType } = await dependency('photo', () => readPhoto(key));
     return new NextResponse(new Uint8Array(bytes), {
       headers: {
         'Content-Type': mimeType,
@@ -22,7 +25,8 @@ export async function GET(_request: Request, { params }: PhotoRouteContext) {
         'X-Content-Type-Options': 'nosniff',
       },
     });
-  } catch {
+  } catch (error) {
+    unstable_rethrow(error);
     return new NextResponse('Not found', { status: 404 });
   }
-}
+});

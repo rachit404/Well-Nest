@@ -23,10 +23,28 @@ export const pbEntryInputSchema = z.object({
   withdrawals: money,
   deposits: money,
   drCr: z.enum(['DR', 'CR']),
-  balance: money,
+  balance: z.coerce.number().finite(),
   amount: money,
   tds: money,
   netAmount: money,
   sourceFileName: z.string().trim().max(240).nullable(),
   sourcePage: z.number().int().positive().nullable(),
+});
+
+const currency = z.number().finite().min(-1e12).max(1e12).multipleOf(0.01);
+export const reviewBatchSchema = z.strictObject({
+  accountId: z.string().min(1).max(64),
+  batchId: z.uuid(),
+  keepMatches: z.boolean(),
+  rows: z.array(z.strictObject({
+    rowId: z.uuid(),
+    date: pbEntryInputSchema.shape.date,
+    particulars: pbEntryInputSchema.shape.particulars.min(1),
+    chequeNo: pbEntryInputSchema.shape.chequeNo,
+    drCr: pbEntryInputSchema.shape.drCr,
+    amount: currency.positive(),
+    balance: currency,
+    tds: currency.nonnegative(),
+    sourcePage: pbEntryInputSchema.shape.sourcePage,
+  })).min(1).max(10000),
 });

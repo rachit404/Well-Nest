@@ -29,7 +29,7 @@ function readItemFields(formData: FormData) {
 
 async function runWardrobeAction(task: (userId: string) => Promise<void> | void): Promise<ActionResult> {
   const user = await requireUser();
-  const result = await runAction(async () => {
+  const result = await runAction('/wardrobe', async () => {
     await task(user.id);
   });
   if (result.ok) revalidatePath('/', 'layout');
@@ -75,7 +75,7 @@ export async function updateOutfitAction(outfitId: string, formData: FormData): 
     itemIds,
     occasion: String(formData.get('occasion') ?? ''),
   };
-  const result = await runAction(async () => wardrobeService.updateOutfit(user.id, outfitId, input));
+  const result = await runAction('/wardrobe', async () => wardrobeService.updateOutfit(user.id, outfitId, input));
   if (result.ok) revalidatePath('/', 'layout');
   return result;
 }

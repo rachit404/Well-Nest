@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
+import { postingKey } from '../lib/pb-checks';
 import { getServerEnv } from '@/lib/config/env';
 import { DomainError } from '@/lib/errors/domain-error';
 import { pbAccountInputSchema, pbEntryIdsSchema, pbEntryInputSchema } from '@/features/pb/schemas/pb.schema';
@@ -107,10 +108,17 @@ export async function deleteAllPbEntries(userId: string): Promise<number> {
 export async function refreshPbOverlaps(userId: string): Promise<void> {
   const entries = await pbRepository.listEntries(userId);
   const counts = new Map<string, number>();
-  entries.forEach((entry) => counts.set(entry.duplicateKey, (counts.get(entry.duplicateKey) ?? 0) + 1));
+  const keys = entries.map(entry => {
+    const key = entry.accountId + ':' + (postingKey(entry) ?? entry.id);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+    return key;
+  });
   await pbRepository.setOverlapFlags(
     userId,
-    entries.map((entry) => ({ id: entry.id, isOverlap: (counts.get(entry.duplicateKey) ?? 0) > 1 })),
+    entries.flatMap((entry, index) => {
+      const isOverlap = counts.get(keys[index]!)! > 1;
+      return entry.isOverlap === isOverlap ? [] : [{ id: entry.id, isOverlap }];
+    }),
   );
 }
 
@@ -208,7 +216,7 @@ export async function importPbPdf(userId: string, accountId: string, fileName: s
   }));
 
   const existing = await listPbEntries(userId, accountId);
-  const seen = new Set(existing.map((entry) => entry.duplicateKey));
+  const seen = new Set(existing.map(entry => makeDuplicateKey(entry)));
   const inserts: { data: PbEntryInput; duplicateKey: string }[] = [];
   for (const row of parsedRows) {
     const data: PbEntryInput = {

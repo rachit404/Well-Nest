@@ -1,22 +1,30 @@
-import { DomainError } from '@/lib/errors/domain-error';
-import { DatabaseUnavailableError } from '@/lib/database/mongodb';
+import { classifyError, controlStatus } from '@/lib/errors/handler';
+import { record, withRequest } from '@/lib/logging/server';
+import type { Route } from '@/lib/logging/events';
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
-function isNextControlFlowError(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && 'digest' in error && String(error.digest).startsWith('NEXT_');
+export function observeAction<T>(route: Route, task: () => Promise<T>, onFailure?: (message: string) => T): Promise<T> {
+  return withRequest(route, async () => {
+    const start = performance.now();
+    let status = 200;
+    try {
+      return await task();
+    } catch (error) {
+      status = controlStatus(error) ?? 500;
+      const failure = classifyError(error);
+      status = failure.status;
+      if (onFailure) return onFailure(failure.message);
+      throw error;
+    } finally {
+      record('action', start, status, { method: 'ACTION' });
+    }
+  });
 }
 
-export async function runAction(task: () => Promise<void>): Promise<ActionResult> {
-  try {
+export function runAction(route: Route, task: () => Promise<void>): Promise<ActionResult> {
+  return observeAction<ActionResult>(route, async () => {
     await task();
     return { ok: true };
-  } catch (error) {
-    // redirect() and notFound() work by throwing; they must reach Next.js unchanged.
-    if (isNextControlFlowError(error)) throw error;
-    if (error instanceof DomainError) return { ok: false, error: error.message };
-    if (error instanceof DatabaseUnavailableError) return { ok: false, error: error.message };
-    console.error('[WellNest] Action failed:', error instanceof Error ? error.name : 'unknown error');
-    return { ok: false, error: 'Something went wrong. Try again.' };
-  }
+  }, error => ({ ok: false, error }));
 }

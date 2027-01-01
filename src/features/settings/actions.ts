@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { changePassword, updateTimezone, updateUsername } from '@/features/auth/services/auth.service';
 import { requireUser } from '@/lib/auth/session';
-import { runAction, type ActionResult } from '@/lib/actions/run-action';
+import { observeAction, runAction, type ActionResult } from '@/lib/actions/run-action';
 import {
   PREFERENCE_COOKIE_MAX_AGE_SECONDS,
   TASK_VIEW_COOKIE,
@@ -24,19 +24,19 @@ async function setPreferenceCookie(name: string, value: string): Promise<void> {
 
 export async function setTaskViewAction(view: TaskView): Promise<void> {
   if (!TASK_VIEWS.includes(view)) return;
-  await setPreferenceCookie(TASK_VIEW_COOKIE, view);
+  await observeAction('/tasks', () => setPreferenceCookie(TASK_VIEW_COOKIE, view));
 }
 
 export async function updateTimezoneAction(timezone: string): Promise<ActionResult> {
   const user = await requireUser();
-  const result = await runAction(async () => updateTimezone(user.id, timezone));
+  const result = await runAction('/settings', async () => updateTimezone(user.id, timezone));
   if (result.ok) revalidatePath('/', 'layout');
   return result;
 }
 
 export async function updateUsernameAction(input: { username: string; currentPassword: string }): Promise<ActionResult> {
   const user = await requireUser();
-  const result = await runAction(async () => updateUsername(user.id, input));
+  const result = await runAction('/settings', async () => updateUsername(user.id, input));
   if (result.ok) revalidatePath('/', 'layout');
   return result;
 }
@@ -47,5 +47,5 @@ export async function changePasswordAction(input: {
   confirmPassword: string;
 }): Promise<ActionResult> {
   const user = await requireUser();
-  return runAction(async () => changePassword(user.id, input));
+  return runAction('/settings', async () => changePassword(user.id, input));
 }

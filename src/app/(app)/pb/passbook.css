@@ -71,6 +71,8 @@
 .pb-print { display: none; }
 
 @media print {
+  body:has(> .pb-print) dialog { display: none !important; }
+  html:has(.pb-print), body:has(> .pb-print) { overflow: visible !important; }
   @page passbook {
     size: A4 portrait;
     margin: 13mm 12mm 16mm;

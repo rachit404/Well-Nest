@@ -63,7 +63,7 @@ export function useToastContext(): ToastContextValue {
   return context;
 }
 
-export function ToastViewport({ scope }: { scope: ToastScope }) {
+export function ToastViewport({ scope, inline = false }: { scope: ToastScope; inline?: boolean }) {
   const { items, dismiss } = useToastContext();
   const visibleItems = items.filter((item) => item.scope === scope);
   if (visibleItems.length === 0) return null;
@@ -72,8 +72,9 @@ export function ToastViewport({ scope }: { scope: ToastScope }) {
     <div
       aria-label={scope === 'pb' ? 'PB notifications' : 'Notifications'}
       className={cx(
-        'pointer-events-none fixed z-[100] flex w-[min(26rem,calc(100vw-2rem))] flex-col gap-2',
-        scope === 'pb' ? 'right-4 bottom-4' : 'top-4 right-4',
+        'pointer-events-none flex flex-col gap-2',
+        !inline && 'fixed z-[100] w-[min(26rem,calc(100vw-2rem))]',
+        !inline && (scope === 'pb' ? 'right-4 bottom-4' : 'top-4 right-4'),
       )}
     >
       {visibleItems.map((item) => {

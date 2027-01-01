@@ -211,6 +211,29 @@ export const pbRepository = {
     await entryModel.insertMany(rows.map(({ data, duplicateKey }) => ({ userId, ...data, duplicateKey, isOverlap: false })));
   },
 
+  async saveReviewed(userId: string, rows: { id: string; data: PbEntryInput; duplicateKey: string }[]) {
+    if (!rows.length) return;
+    const now = new Date();
+    if (!isMongoMode()) {
+      const entries = getPlaceholderStore().pbEntries;
+      const existing = new Set(entries.map(entry => entry.id));
+      for (const { id, data, duplicateKey } of rows) {
+        if (!existing.has(id)) entries.push({ id, userId, ...data, duplicateKey, isOverlap: false, createdAt: now, updatedAt: now });
+      }
+      return;
+    }
+    await connectToDatabase();
+    const { entryModel } = getModels();
+    // Mongo's unique _id also protects concurrent retries on standalone installations.
+    await entryModel.bulkWrite(rows.map(({ id, data, duplicateKey }) => ({
+      updateOne: {
+        filter: { _id: new mongoose.Types.ObjectId(id), userId, accountId: data.accountId },
+        update: { $setOnInsert: { ...data, userId, duplicateKey, isOverlap: false, createdAt: now, updatedAt: now } },
+        upsert: true, timestamps: false,
+      },
+    })), { ordered: false });
+  },
+
   async updateEntry(userId: string, entryId: string, data: PbEntryInput, duplicateKey: string): Promise<PbEntryRecord | undefined> {
     if (!isMongoMode()) {
       const entry = getPlaceholderStore().pbEntries.find((candidate) => candidate.id === entryId && candidate.userId === userId);
@@ -269,6 +292,7 @@ export const pbRepository = {
   },
 
   async setOverlapFlags(userId: string, flags: { id: string; isOverlap: boolean }[]): Promise<void> {
+    if (!flags.length) return;
     if (!isMongoMode()) {
       const entries = getPlaceholderStore().pbEntries;
       flags.forEach(({ id, isOverlap }) => {
@@ -279,7 +303,9 @@ export const pbRepository = {
     }
     await connectToDatabase();
     const { entryModel } = getModels();
-    await Promise.all(flags.map(({ id, isOverlap }) => entryModel.updateOne({ _id: id, userId }, { $set: { isOverlap } })));
+    await entryModel.bulkWrite(flags.map(({ id, isOverlap }) => ({
+      updateOne: { filter: { _id: new mongoose.Types.ObjectId(id), userId }, update: { $set: { isOverlap } } },
+    })));
   },
 
   async scheduleAccountDeletion(userId: string, accountId: string): Promise<PbScheduleDeletionResult> {

@@ -1,14 +1,17 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { checkStatements, type LocalRow } from '../lib/pb-checks';
+import { useRouter } from 'next/navigation';
+import { checkStatements, findMatches, type LocalRow } from '../lib/pb-checks';
+import { PbReviewFooter } from './PbReviewFooter';
+import { ToastViewport, useToastContext } from '@/components/ui/toast';
 import { pbExcelFilename } from '../lib/pb-filename';
 import { PbCorrectionDialog } from './PbCorrectionDialog';
 import { FileSpreadsheet } from 'lucide-react';
 import { mappingLabels } from '../lib/pb-templates';
 import { PbInsights } from './PbInsights';
 import { PbSummaryCards } from './PbSummaryCards';
-import type { PbChartEntry } from '../lib/pb-chart';
+import type { PbEntryRecord, PbAccountRecord } from '../types/pb.types';
 import { Dialog } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { TextInput } from '@/components/ui/form-controls';
@@ -16,19 +19,48 @@ import { PbPrint, usePbAmounts } from './PbDisplay';
 import { categories, readStatement, suggestCategory, summarizeRows, type DevOcr } from '../lib/pb-review';
 import { PbUploadZone, type PbUploadFile } from './PbUploadZone';
 
-const card = 'rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5';
 const pageSize = 50;
 
-export function PbLocalReview({ advanced, savedEntries, devOcr }: {
-  advanced: boolean; savedEntries: PbChartEntry[]; devOcr?: DevOcr;
+export function PbLocalReview({ advanced, savedEntries, devOcr, accounts, accountId, onAccountChange, onSaved }: {
+  advanced: boolean; savedEntries: PbEntryRecord[]; devOcr?: DevOcr;
+  accounts: PbAccountRecord[]; accountId: string; onAccountChange: (id: string) => void; onSaved: () => void;
 }) {
+  const router = useRouter();
+  const { show } = useToastContext();
+  const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [batchId, setBatchId] = useState('');
   const { hidden, money } = usePbAmounts();
   const [showSaved, setShowSaved] = useState(false);
   const [rows, setRows] = useState<LocalRow[]>([]);
   const [editing, setEditing] = useState<LocalRow | null>(null);
   const [history, setHistory] = useState<{ index: number; original: LocalRow }[]>([]);
   const [onlyIssues, setOnlyIssues] = useState(false);
-  const issues = useMemo(() => checkStatements(rows), [rows]);
+  const included = useMemo(() => rows.filter(row => !row.excluded), [rows]);
+  const duplicates = useMemo(() => findMatches(included, accountId ? savedEntries : []), [included, savedEntries, accountId]);
+  const issues = useMemo(() => checkStatements(rows, duplicates), [rows, duplicates]);
+  const pending = rows.length > 0;
+  useEffect(() => {
+    if (!pending) return;
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    function navigate(event: MouseEvent) {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
+          event.button !== 0 || !(event.target instanceof Element)) return;
+      const link = event.target.closest('a');
+      if (!link || link.download || link.hasAttribute('download') || link.target === '_blank' ||
+          link.pathname === location.pathname || link.pathname.startsWith('/api/')) return;
+      if (!window.confirm('Leave PassBook and discard your unsaved review?')) event.preventDefault();
+    }
+    window.addEventListener('beforeunload', warn);
+    document.addEventListener('click', navigate, true);
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      document.removeEventListener('click', navigate, true);
+    };
+  }, [pending]);
   const mappings = useMemo(() => {
     const files = new Map<number, LocalRow>();
     if (advanced) for (const row of rows) {
@@ -72,7 +104,32 @@ export function PbLocalReview({ advanced, savedEntries, devOcr }: {
   const [group, setGroup] = useState('');
   const [page, setPage] = useState(0);
   const [exporting, setExporting] = useState(false);
-  const busy = !!progress || exporting;
+  const busy = !!progress || exporting || saving;
+
+  function clearDraft() {
+    setOpen(false);
+    setRows([]);
+    setHistory([]);
+    setFiles([]);
+    setWarnings([]);
+    setBatchId('');
+    setShowSaved(true);
+    resetFilters();
+  }
+
+  function saved(ids: Set<string>) {
+    if (ids.size === included.length) {
+      clearDraft();
+      show({ id: 'pb-save', scope: 'pb', tone: 'success',
+        message: `${ids.size} ${ids.size === 1 ? 'entry' : 'entries'} saved to ${accounts.find(item => item.id === accountId)?.accountName}.` });
+      requestAnimationFrame(() => document.getElementById('pb-entries-heading')?.scrollIntoView({ block: 'center' }));
+    } else {
+      setRows(current => current.filter(row => !ids.has(row.rowId!)));
+      setHistory([]);
+      resetFilters();
+    }
+    onSaved();
+  }
 
   function resetFilters() {
     setOnlyIssues(false);
@@ -85,6 +142,8 @@ export function PbLocalReview({ advanced, savedEntries, devOcr }: {
 
   async function read(filesToRead: File[]) {
     if (active.current || !filesToRead.length) return;
+    if (!batchId) setBatchId(crypto.randomUUID());
+    let added = false;
     const queue = filesToRead.map(({ name, size }, index) => ({
       id: files.length + index, name, size, status: 'queued' as const,
     }));
@@ -92,12 +151,12 @@ export function PbLocalReview({ advanced, savedEntries, devOcr }: {
     for (const [index, file] of filesToRead.entries()) {
       if (!mounted.current) break;
       const id = queue[index]!.id;
-      function status(status: PbUploadFile['status'], sources?: string) {
-        setFiles(current => current.map(item => item.id === id ? { ...item, status, sources } : item));
+      function status(status: PbUploadFile['status'], sources?: string, message?: string) {
+        setFiles(current => current.map(item => item.id === id ? { ...item, status, sources, message } : item));
       }
       if ([...files, ...queue.slice(0, index)].some(item =>
-        item.status !== 'failed' && item.name === file.name && item.size === file.size)) {
-        setWarnings(current => [...current, file.name + ' — possible duplicate. Check the totals before exporting.']);
+        item.status !== 'failed' && item.status !== 'cancelled' && item.name === file.name && item.size === file.size)) {
+        setWarnings(current => [...current, file.name + ' — another file has the same name and size. Compare the entries before saving.']);
       }
       const controller = new AbortController();
       active.current = controller;
@@ -113,27 +172,37 @@ export function PbLocalReview({ advanced, savedEntries, devOcr }: {
         });
         controller.signal.throwIfAborted();
         if (result.notes.length) setWarnings(current => [...current, ...result.notes.map(note => file.name + ' — ' + note)]);
-        if (result.scannedPages.length) {
-          setWarnings(current => [...current, file.name + ' — check OCR results on pages ' + result.scannedPages.join(', ')]);
-        }
         if (!result.rows.length) throw new Error('No transactions found. Check the layout or choose a text-based statement.');
         if (result.emptyPages.length) {
           setWarnings(current => [...current, file.name + ' — no rows detected on pages ' + result.emptyPages.join(', ')]);
         }
-        setRows(current => [...current, ...result.rows.map(row => ({ ...row, fileId: id, category: suggestCategory(row) }))]);
+        const imported = result.rows.map(row => ({ ...row, rowId: crypto.randomUUID(), fileId: id, category: suggestCategory(row) }));
+        setRows(current => [...current, ...imported]);
         setShowSaved(false);
-        status('complete', result.sources);
+        added = true;
+        const pages = result.pageCount;
+        const message = file.name + (pages ? ` · ${pages} ${pages === 1 ? 'page' : 'pages'}` : '') + ' read from upload.';
+        status('complete', result.sources, message);
+        show({ scope: 'pb', tone: 'success', id: 'pb-read-' + id,
+          message: <span className="break-words text-success">{message}</span> });
       } catch (error) {
-        const reason = controller.signal.aborted ? 'Reading cancelled.'
-          : error instanceof Error && error.name === 'PasswordException' ? 'Choose an unlocked PDF.'
+        if (controller.signal.aborted) {
+          status('cancelled');
+          continue;
+        }
+        const reason = error instanceof Error && error.name === 'PasswordException' ? 'Choose an unlocked PDF.'
           : error instanceof Error && /^(Choose |No transactions)/.test(error.message) ? error.message
           : 'Could not read this file. Try an unlocked, text-based statement.';
-        setWarnings(current => [...current, file.name + ' — ' + reason]);
-        status('failed');
+        show({ scope: 'pb', tone: 'error', id: 'pb-read-' + id, message: file.name + ' — ' + reason });
+        status('failed', undefined, reason);
       }
     }
     active.current = null;
     setProgress('');
+    if (added) {
+      resetFilters();
+      setOpen(true);
+    }
   }
 
   const matches = useMemo(() => {
@@ -162,8 +231,13 @@ export function PbLocalReview({ advanced, savedEntries, devOcr }: {
     }
   }
 
+  const alerts = warnings.length > 0 && <div role="alert" className="rounded-xl bg-warning-soft p-3 text-sm break-words text-warning">
+    {warnings.map((warning, i) => <p key={i}>{warning}</p>)}
+  </div>;
+
   return (
     <div className="flex min-w-0 flex-col gap-4">
+      {!open && <ToastViewport scope="pb" />}
       <section aria-label="Statement summary and local import" className="grid gap-3 lg:grid-cols-[minmax(0,2.1fr)_minmax(15rem,1fr)]">
         <PbSummaryCards entries={rows.length && !showSaved ? visible : savedEntries}
           source={rows.length ? (
@@ -176,8 +250,14 @@ export function PbLocalReview({ advanced, savedEntries, devOcr }: {
           ) : null} />
         <div className="flex min-w-0 flex-col gap-2">
           <PbUploadZone isPending={busy} files={files} onSelectFiles={read} devOcr={devOcr} />
-          {files.length > 0 && <Button className="self-end" size="sm" variant="secondary" disabled={busy}
-            onClick={() => { setRows([]); setHistory([]); setFiles([]); setWarnings([]); resetFilters(); }}>Clear local files</Button>}
+          {files.length > 0 && <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => {
+              if (!pending || window.confirm('Discard this review and all unsaved changes?')) clearDraft();
+            }}>Clear local files</Button>
+            {pending && <Button id="pb-reopen" data-activity="review.open" disabled={busy} onClick={() => setOpen(true)}>
+              Review upload ({included.length})
+            </Button>}
+          </div>}
         </div>
       </section>
       {progress && <div className="flex items-center gap-3">
@@ -201,21 +281,26 @@ export function PbLocalReview({ advanced, savedEntries, devOcr }: {
           <Button type="submit">Unlock</Button>
         </form>
       </Dialog>}
-      {warnings.length > 0 && <div role="alert" className="rounded-xl bg-danger-soft p-3 text-sm break-words text-danger">
-        {warnings.map((warning, i) => <p key={i}>{warning}</p>)}
-      </div>}
-      {editing && <PbCorrectionDialog row={editing} onClose={() => setEditing(null)}
-        onSave={updated => changeRow(editing, updated)} />}
-      {rows.length > 0 && <section className={card + ' animate-rise flex min-w-0 flex-col gap-4'}>
+      {!open && alerts}
+      {pending && open && <Dialog open busy={saving} size="wide" title="Local review" onClose={() => {
+        if (saving) return;
+        setOpen(false);
+        requestAnimationFrame(() => document.getElementById('pb-reopen')?.focus());
+      }}>
+        <ToastViewport scope="pb" inline />
+        {alerts}
+        {editing && <PbCorrectionDialog row={editing} onClose={() => setEditing(null)}
+          onSave={updated => changeRow(editing, updated)} />}
+        <section inert={saving} className="flex min-w-0 flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-semibold" aria-live="polite">Local review · {visible.length} of {rows.length} transactions</h2>
-            <p className="text-xs text-muted-foreground">Check amounts against the original. Download includes all matches. Refresh clears local rows.</p>
+            <p className="font-semibold" aria-live="polite">{visible.length} of {rows.length} transactions</p>
+            <p className="text-xs text-muted-foreground">Print and Excel include filtered matches. Close to continue reviewing later on this page.</p>
           </div>
           <div className="flex flex-col items-start gap-1 sm:items-end">
             <div className="flex flex-wrap gap-2">
               <PbPrint source="local" rows={visible} />
-              <Button disabled={busy || !visible.length} onClick={download}><FileSpreadsheet size={16} />
+              <Button variant="secondary" disabled={busy || !visible.length} data-activity="review.export" onClick={download}><FileSpreadsheet size={16} />
               {exporting ? 'Preparing…' : 'Download Excel'}</Button>
             </div>
             {!!visible.length && <span className="text-xs text-muted-foreground">{filename}</span>}
@@ -282,12 +367,22 @@ export function PbLocalReview({ advanced, savedEntries, devOcr }: {
               </thead>
               <tbody key={current} className="animate-rise">
                 {visible.slice(current * pageSize, (current + 1) * pageSize).map((row, i) =>
-                  <tr key={i} className="border-t border-border hover:bg-muted/30 motion-safe:transition-colors">
+                  <tr key={row.rowId ?? i} className="border-t border-border hover:bg-muted/30 motion-safe:transition-colors">
                     <td data-wide="" className="p-3 whitespace-nowrap">{row.date}
                       {advanced && row.valueDate && <p className="text-xs text-muted-foreground">Value {row.valueDate}</p>}
                     </td>
                     <td data-wide="" data-description="" className="min-w-48 p-3 break-words">{row.particulars}
                       {issues.get(row)?.map(issue => <p key={issue} className="text-xs font-medium text-danger">{hidden && issue.startsWith('Expected balance') ? 'Balance mismatch' : issue}</p>)}
+                      {duplicates.has(row) && <details className="mt-1 text-xs">
+                        <summary className="cursor-pointer text-accent">Compare match</summary>
+                        <div className="mt-1 grid gap-2 sm:grid-cols-2">
+                          {[row, duplicates.get(row)!].map((item, index) => <div key={index} className="rounded-lg bg-muted p-2">
+                            <strong>{'fileId' in item ? `File ${item.fileId + 1} · p. ${item.sourcePage ?? '—'}` : 'Saved entry'}</strong>
+                            <p>{item.date} · {item.particulars} · {item.chequeNo || 'No reference'}</p>
+                            <p>{item.drCr} {money(item.amount)} · Balance {money(item.balance)}</p>
+                          </div>)}
+                        </div>
+                      </details>}
                       <p className="max-w-64 truncate text-xs text-muted-foreground" title={row.sourceFileName ?? ''}> {row.sourcePage ? 'p. ' + row.sourcePage + ' · ' : ''}{row.sourceFileName}</p>
                     </td>
                     {advanced && <td data-wide="" data-label="Category" className="min-w-44 p-3">
@@ -314,7 +409,11 @@ export function PbLocalReview({ advanced, savedEntries, devOcr }: {
           Page {current + 1} of {Math.ceil(visible.length / pageSize)}
           <Button size="sm" variant="secondary" disabled={(current + 1) * pageSize >= visible.length} onClick={() => setPage(current + 1)}>Next</Button>
         </div>}
-      </section>}
+        </section>
+        <PbReviewFooter key={accountId} accounts={accounts} accountId={accountId} onAccountChange={onAccountChange}
+          rows={included} batchId={batchId} issues={issues.size} matches={duplicates.size}
+          saving={saving} setSaving={setSaving} onSaved={saved} onConflict={() => router.refresh()} />
+      </Dialog>}
     </div>
   );
 }

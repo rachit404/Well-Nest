@@ -36,10 +36,13 @@ export async function readStatement(file: File, progress: (page: number, total: 
   }
   if (/\.docx?$/i.test(file.name)) {
     const { readWordStatement } = await import('./pb-word');
-    return { rows: await readWordStatement(file, signal), emptyPages: [], scannedPages: [], notes: [], sources: undefined };
+    return { rows: await readWordStatement(file, signal), pageCount: undefined, emptyPages: [], scannedPages: [], notes: [], sources: undefined };
   }
   const pdf = await import('pdfjs-dist');
-  pdf.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).href;
+  // Only the browser needs the bundled worker asset. Node uses PDF.js's legacy worker.
+  if (typeof window !== 'undefined') {
+    pdf.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).href;
+  }
   signal.throwIfAborted();
   const data = await file.arrayBuffer();
   signal.throwIfAborted();
@@ -59,6 +62,7 @@ export async function readStatement(file: File, progress: (page: number, total: 
   let dockerPages: Map<number, ParsedRow[]> | undefined;
   let dockerCount = 0;
   let nativeCount = 0;
+  let pageCount = 0;
   let scanner: Awaited<ReturnType<typeof import('./pb-scanner').startScanner>> | undefined;
   let destroying: Promise<void> | undefined;
   const cancel = () => { destroying = task.destroy(); };
@@ -66,6 +70,7 @@ export async function readStatement(file: File, progress: (page: number, total: 
   try {
     signal.throwIfAborted();
     const doc = await task.promise;
+    pageCount = doc.numPages;
     if (doc.numPages > 250) throw new Error('Choose a PDF with at most 250 pages.');
     for (let number = 1; number <= doc.numPages; number++) {
       signal.throwIfAborted();
@@ -91,7 +96,7 @@ export async function readStatement(file: File, progress: (page: number, total: 
         let scanned = dockerPages?.get(number);
         if (scanned?.length) dockerCount++;
         else if (mode !== 'service') {
-          progress(number, doc.numPages, 'Tesseract.js');
+          progress(number, doc.numPages, devOcr ? 'Tesseract.js' : undefined);
           try {
             const { startScanner } = await import('./pb-scanner');
             scanner ??= await startScanner(signal, context);
@@ -115,7 +120,7 @@ export async function readStatement(file: File, progress: (page: number, total: 
   }
   signal.throwIfAborted();
   const sources = devOcr ? `Pages used · Docker ${dockerCount} · Tesseract.js ${scannedPages.length - dockerCount} · PDF text ${nativeCount}` : undefined;
-  return { rows, emptyPages, scannedPages, notes, sources };
+  return { rows, pageCount, emptyPages, scannedPages, notes, sources };
 }
 
 export const categories = ['Uncategorized', 'Salary', 'Interest', 'Refunds', 'Food', 'Travel', 'Shopping', 'Bills', 'Rent', 'Transfers', 'Other'];

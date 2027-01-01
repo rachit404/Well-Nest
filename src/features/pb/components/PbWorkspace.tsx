@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Landmark } from 'lucide-react';
 import { PbLocalReview } from './PbLocalReview';
 import type { DevOcr } from '../lib/pb-review';
-import { ToastViewport } from '@/components/ui/toast';
+import { useRouter } from 'next/navigation';
 import { PbAccountSettingsDialog } from '@/features/pb/components/PbAccountSettingsDialog';
 import { PbEntryTable } from '@/features/pb/components/PbEntryTable';
 import { PbExportControls } from '@/features/pb/components/PbExportControls';
@@ -21,6 +21,8 @@ type Props = {
 
 export function PbWorkspace({ accounts = [], deletedAccounts = [], entries = [], advanced, devOcr }: Props) {
   const initializedAccount = useRef(accounts.length > 0);
+  const router = useRouter();
+  const [ledgerVersion, setLedgerVersion] = useState(0);
   const [selectedAccount, setSelectedAccount] = useState(accounts[0]?.id ?? '');
   useEffect(() => {
     if (!initializedAccount.current && accounts[0]) {
@@ -37,7 +39,6 @@ export function PbWorkspace({ accounts = [], deletedAccounts = [], entries = [],
 
   return (
     <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-5">
-      <ToastViewport scope="pb" />
       <section className="grid gap-3 lg:grid-cols-[minmax(17rem,0.85fr)_minmax(0,2.15fr)]">
         <section className="flex min-h-36 flex-col gap-4 rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5">
           <div className="flex items-start justify-between gap-3">
@@ -75,9 +76,15 @@ export function PbWorkspace({ accounts = [], deletedAccounts = [], entries = [],
         <PbExportControls selectedAccountId={selectedAccount} selectedAccountName={selected?.accountName} />
       </section>
 
-      <PbLocalReview advanced={advanced} savedEntries={accountEntries} devOcr={devOcr} />
+      <PbLocalReview advanced={advanced} savedEntries={accountEntries} devOcr={devOcr}
+        accounts={accounts} accountId={selectedAccount} onAccountChange={setSelectedAccount}
+        onSaved={() => {
+          setLedgerVersion(version => version + 1);
+          router.refresh();
+        }} />
 
       <PbEntryTable
+        key={ledgerVersion}
         entries={entries}
         accounts={accounts}
         deletedAccounts={deletedAccounts}

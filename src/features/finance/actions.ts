@@ -9,7 +9,7 @@ import * as financeService from '@/features/finance/services/finance.service';
 
 async function runFinanceAction(task: (userId: string) => Promise<void>): Promise<ActionResult> {
   const user = await requireUser();
-  const result = await runAction(() => task(user.id));
+  const result = await runAction('/finances', () => task(user.id));
   if (result.ok) revalidatePath('/', 'layout');
   return result;
 }
@@ -59,7 +59,7 @@ export async function previewTransactionCsvAction(
 ): Promise<{ ok: true; rows: financeService.TransactionCsvPreview[] } | ActionResult> {
   const user = await requireUser();
   let rows: financeService.TransactionCsvPreview[] = [];
-  const result = await runAction(async () => {
+  const result = await runAction('/finances', async () => {
     rows = await financeService.previewTransactionCsv(user.id, csvText);
   });
   return result.ok ? { ok: true, rows } : result;
@@ -72,7 +72,7 @@ export async function previewTransactionFileAction(
   let fileName = '';
   let csvText = '';
   let rows: financeService.TransactionCsvPreview[] = [];
-  const result = await runAction(async () => {
+  const result = await runAction('/finances', async () => {
     const file = formData.get('file');
     if (!(file instanceof File) || file.size === 0) {
       throw new DomainError('Choose a CSV or XLSX file to preview.');
@@ -102,7 +102,7 @@ export async function importTransactionCsvAction(
   const user = await requireUser();
   let rowsImported = 0;
   let rowsSkipped = 0;
-  const result = await runAction(async () => {
+  const result = await runAction('/finances', async () => {
     const record = await financeService.importTransactionCsv(user.id, fileName, csvText, selectedLines);
     rowsImported = record.rowsImported;
     rowsSkipped = record.rowsSkipped;
@@ -117,7 +117,7 @@ export async function reconcileAccountAction(
 ): Promise<{ ok: true; recordedBalancePaise: number } | ActionResult> {
   const user = await requireUser();
   let recordedBalancePaise = 0;
-  const result = await runAction(async () => {
+  const result = await runAction('/finances', async () => {
     recordedBalancePaise = await financeService.getAccountBalanceAtDate(user.id, accountId, date);
   });
   return result.ok ? { ok: true, recordedBalancePaise } : result;

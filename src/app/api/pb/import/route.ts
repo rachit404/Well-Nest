@@ -1,3 +1,5 @@
+import { apiRoute } from '@/lib/api/route';
+import { unstable_rethrow } from 'next/navigation';
 import { NextResponse } from 'next/server';
 import { requireUser } from '@/lib/auth/session';
 import { importPbPdf } from '@/features/pb/services/pb.service';
@@ -18,7 +20,7 @@ function getPdfImportError(error: unknown): string {
   return 'The PDF could not be read. Check that it opens normally; scanned statements require the local OCR service.';
 }
 
-export async function POST(request: Request) {
+export const POST = apiRoute('/api/pb/import', 'POST', async (request: Request) => {
   const user = await requireUser();
   const form = await request.formData();
   const file = form.get('file');
@@ -51,12 +53,10 @@ export async function POST(request: Request) {
     if (error instanceof LocalOcrProcessingError) {
       return NextResponse.json({ ok: false, error: error.message }, { status: 422 });
     }
-    if (!(error instanceof DomainError)) {
-      console.error('[WellNest] PB PDF import failed:', error instanceof Error ? error.name : 'unknown error');
-    }
+    unstable_rethrow(error);
     return NextResponse.json(
       { ok: false, error: getPdfImportError(error) },
       { status: 422 },
     );
   }
-}
+});

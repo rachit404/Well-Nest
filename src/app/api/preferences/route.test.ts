@@ -1,3 +1,4 @@
+import { NextResponse } from 'next/server';
 import { expect, it, vi } from 'vitest';
 import { getCurrentUser } from '@/lib/auth/session';
 import { MODE_COOKIE, THEMES, THEME_COOKIE } from '@/lib/config/preferences';
@@ -20,12 +21,14 @@ it.each([
   vi.mocked(getCurrentUser).mockResolvedValueOnce({ id: '1', username: 'demo', timezone: 'Asia/Kolkata' });
   const response = await POST(request(key, value));
   expect(await response.json()).toEqual({ ok: true, key, value });
+  if (!(response instanceof NextResponse)) throw new Error('Missing cookie response');
   expect(response.cookies.get(cookie)).toMatchObject({ value, httpOnly: true, path: '/' });
 });
 
 it.each(THEMES)('allows the sign-in page to select %s without a session', async value => {
   vi.mocked(getCurrentUser).mockResolvedValue(null);
   const response = await POST(request('theme', value));
+  if (!(response instanceof NextResponse)) throw new Error('Missing cookie response');
   expect(response.cookies.get(THEME_COOKIE)).toMatchObject({ value, httpOnly: true, path: '/' });
   expect(response.cookies.has(MODE_COOKIE)).toBe(false);
 });

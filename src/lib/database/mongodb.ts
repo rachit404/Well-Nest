@@ -1,3 +1,4 @@
+import { dependency } from '@/lib/logging/server';
 import 'server-only';
 import mongoose, { type Mongoose } from 'mongoose';
 import { getServerEnv } from '@/lib/config/env';
@@ -36,14 +37,13 @@ export async function connectToDatabase(): Promise<Mongoose> {
   const { MONGODB_URI: uri, MONGODB_DB_NAME: dbName } = getServerEnv();
   if (!uri) throw new DatabaseNotConfiguredError();
 
-  cache.pending ??= mongoose
-    .connect(uri, {
+  cache.pending ??= dependency('mongodb', () => mongoose.connect(uri, {
       dbName,
       appName: 'wellnest',
       bufferCommands: false,
       maxPoolSize: 5,
       serverSelectionTimeoutMS: 5000,
-    })
+    }))
     .then((instance) => {
       cache.connection = instance;
       return instance;
@@ -64,7 +64,6 @@ export async function connectToDatabase(): Promise<Mongoose> {
 
 /**
  * Reports connection state for the UI without exposing the URI or driver error details.
- * Details are logged by error name only.
  */
 export async function getDatabaseStatus(): Promise<DatabaseStatus> {
   if (getServerEnv().MONGODB_URI === undefined) return { state: 'not-configured' };
@@ -72,8 +71,7 @@ export async function getDatabaseStatus(): Promise<DatabaseStatus> {
   try {
     const instance = await connectToDatabase();
     return { state: 'connected', databaseName: instance.connection.name };
-  } catch (error) {
-    console.error('[WellNest] MongoDB connection failed:', error instanceof Error ? error.name : 'unknown error');
+  } catch {
     return { state: 'unavailable' };
   }
 }

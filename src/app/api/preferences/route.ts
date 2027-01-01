@@ -1,3 +1,4 @@
+import { apiRoute } from '@/lib/api/route';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCurrentUser } from '@/lib/auth/session';
@@ -10,7 +11,7 @@ const preference = z.discriminatedUnion('key', [
   z.object({ key: z.literal('theme'), value: z.enum(THEMES) }),
 ]);
 
-export async function POST(request: Request) {
+export const POST = apiRoute('/api/preferences', 'POST', async (request: Request) => {
   const origin = request.headers.get('origin');
   if (!origin || URL.parse(origin)?.host !== request.headers.get('host') ||
       request.headers.get('content-type')?.split(';')[0] !== 'application/json') {
@@ -28,4 +29,4 @@ export async function POST(request: Request) {
     httpOnly: true, sameSite: 'lax', path: '/', maxAge: PREFERENCE_COOKIE_MAX_AGE_SECONDS,
   });
   return response;
-}
+});

@@ -1,3 +1,4 @@
+import { apiRoute } from '@/lib/api/route';
 import {
   listAccounts,
   listAllTransactions,
@@ -12,7 +13,7 @@ import { requireUser } from '@/lib/auth/session';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export const GET = apiRoute('/api/export', 'GET', async () => {
   const user = await requireUser();
   const [accounts, transactions, savingsGoals, tasks, wardrobeItems, outfits, transactionImports, pbAccounts, pbEntries] =
     await Promise.all([
@@ -185,4 +186,4 @@ export async function GET() {
       'Cache-Control': 'private, no-store',
     },
   });
-}
+});

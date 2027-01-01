@@ -22,6 +22,7 @@ npm-debug.log*
 
 # Docs (local only)
 /docs/
+/logs/
 
 # AI/Editor tool configurations (user-specific)
 /.agents/

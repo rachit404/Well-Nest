@@ -1,6 +1,11 @@
+import { dependency } from '@/lib/logging/server';
 import 'server-only';
 import { z } from 'zod';
 import { getLocalOcrServiceUrl } from '@/lib/config/env';
+
+function ocrFetch(url: string | URL, init: RequestInit) {
+  return dependency('ocr', () => fetch(url, init));
+}
 
 const jobIdSchema = z.string().regex(/^(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i);
 const jobStatusSchema = z.object({
@@ -77,7 +82,7 @@ async function fetchService(
 ): Promise<Response> {
   try {
     const timeout = AbortSignal.timeout(timeoutMs);
-    return await fetch(url, { ...init, cache: 'no-store', redirect: 'error',
+    return await ocrFetch(url, { ...init, cache: 'no-store', redirect: 'error',
       signal: init.signal ? AbortSignal.any([timeout, init.signal]) : timeout });
   } catch {
     throw new LocalOcrUnavailableError(message);
@@ -103,7 +108,7 @@ async function deleteJob(baseUrl: string, jobId: string): Promise<void> {
   for (let attempt = 0; attempt < 20; attempt += 1) {
     let response: Response;
     try {
-      response = await fetch(jobUrl, {
+      response = await ocrFetch(jobUrl, {
         method: 'DELETE',
         redirect: 'error',
         signal: AbortSignal.timeout(5_000),
@@ -119,7 +124,7 @@ async function deleteJob(baseUrl: string, jobId: string): Promise<void> {
 
     if (!cancelRequested) {
       try {
-        await fetch(getEndpoint(baseUrl, `v1/jobs/${jobId}/cancel`), {
+        await ocrFetch(getEndpoint(baseUrl, `v1/jobs/${jobId}/cancel`), {
           method: 'POST',
           redirect: 'error',
           signal: AbortSignal.timeout(5_000),

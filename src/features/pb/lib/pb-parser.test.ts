@@ -64,7 +64,8 @@ function statementPdf(cells: { x: number; y: number; text: string }[], pages = 1
 // Use PDF.js's Node build with its own worker path for the browser reader tests.
 vi.mock('pdfjs-dist', async () => ({
   getDocument: (await import('pdfjs-dist/legacy/build/pdf.mjs')).getDocument,
-  GlobalWorkerOptions: {},
+  // Fail if the browser worker URL is ever assigned during Node extraction.
+  GlobalWorkerOptions: Object.freeze({}),
 }));
 
 const scan = vi.hoisted(() => vi.fn());
@@ -104,9 +105,12 @@ it('never submits a scanned PDF without the dev configuration', async () => {
   const fetch = vi.fn();
   vi.stubGlobal('fetch', fetch);
   scan.mockResolvedValue([]);
-  await readStatement(new File([statementPdf([])], 'sample.pdf'), () => {});
+  const progress = vi.fn();
+  const result = await readStatement(new File([statementPdf([], 2)], 'sample.pdf'), progress);
   expect(fetch).not.toHaveBeenCalled();
-  expect(scan).toHaveBeenCalledOnce();
+  expect(scan).toHaveBeenCalledTimes(2);
+  expect(result).toMatchObject({ pageCount: 2, emptyPages: [1, 2], sources: undefined });
+  expect(progress.mock.calls.every(([, , provider]) => !provider)).toBe(true);
 });
 
 function sampleFile(pages: number) {
