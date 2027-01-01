@@ -28,6 +28,9 @@ const serverEnvSchema = z.object({
   ),
   APP_URL: z.preprocess(blankToUndefined, z.url().optional()),
   OCR_SERVICE_URL: optionalLocalOcrUrl,
+  DEV_MODE: z.enum(['true', 'false']).default('false'),
+  PB_OCR_MODE: z.enum(['auto', 'service', 'tesseract']).default('auto'),
+  PB_OCR_FORCE: z.enum(['true', 'false']).default('false'),
   MONGODB_URI: z.preprocess(
     blankToUndefined,
     z
@@ -104,4 +107,11 @@ export function getSetupStatus(): SetupStatus {
 export function getLocalOcrServiceUrl(): string | undefined {
   const env = getServerEnv();
   return env.OCR_SERVICE_URL ?? (env.NODE_ENV === 'development' ? 'http://127.0.0.1:8000' : undefined);
+}
+
+export function getPbDevOcr(host: string | null) {
+  const env = getServerEnv();
+  if (env.NODE_ENV !== 'development' || env.DEV_MODE !== 'true' ||
+      !host || !/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(host)) return undefined;
+  return { mode: env.PB_OCR_MODE, force: env.PB_OCR_FORCE === 'true' };
 }

@@ -1,22 +1,49 @@
-import { parsePdfPageItems, type ParsedRow } from './pb-parser';
+import { getPdfOcrColumnLayout, parsePdfOcrPage, parsePdfPageItems, type ParsedRow } from './pb-parser';
+import type { LocalOcrPage } from '../services/local-ocr.service';
+
+export type DevOcr = { mode: 'auto' | 'service' | 'tesseract'; force: boolean };
+
+async function readDockerPages(file: File, signal: AbortSignal) {
+  const response = await fetch('/api/pb/ocr', {
+    method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: file,
+    redirect: 'error', mode: 'same-origin', cache: 'no-store', signal,
+  });
+  if (response.status === 409) throw new Error('Docker OCR cleanup unconfirmed. Check the local OCR dashboard.');
+  if (!response.ok) throw new Error('Docker OCR unavailable');
+  const { pages, renderDpi }: { pages: LocalOcrPage[]; renderDpi: number } = await response.json();
+  const result = new Map<number, ParsedRow[]>();
+  const context = {};
+  let layout: ReturnType<typeof getPdfOcrColumnLayout>;
+  for (const page of pages.sort((a, b) => a.page_number - b.page_number)) {
+    layout = getPdfOcrColumnLayout(page.blocks, renderDpi) ?? layout;
+    result.set(page.page_number, parsePdfOcrPage(page.blocks, page.text, file.name, page.page_number,
+      '', renderDpi, layout, context));
+  }
+  return result;
+}
 
 type ReadOptions = {
+  devOcr?: DevOcr;
   signal?: AbortSignal;
   password?: (retry: boolean) => Promise<string | null>;
 };
 
-export async function readStatement(file: File, progress: (page: number, total: number, scanning?: boolean) => void,
-  { signal = new AbortController().signal, password }: ReadOptions = {}) {
+export async function readStatement(file: File, progress: (page: number, total: number, scanning?: string) => void,
+  { signal = new AbortController().signal, password, devOcr }: ReadOptions = {}) {
+  signal.throwIfAborted();
   if (!/\.(pdf|docx?)$/i.test(file.name) || !file.size || file.size > 15 * 1024 * 1024) {
     throw new Error('Choose a non-empty PDF, DOC or DOCX up to 15 MB.');
   }
   if (/\.docx?$/i.test(file.name)) {
     const { readWordStatement } = await import('./pb-word');
-    return { rows: await readWordStatement(file), emptyPages: [], scannedPages: [] };
+    return { rows: await readWordStatement(file, signal), emptyPages: [], scannedPages: [], notes: [], sources: undefined };
   }
   const pdf = await import('pdfjs-dist');
   pdf.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).href;
-  const task = pdf.getDocument({ data: await file.arrayBuffer(), useWorkerFetch: false });
+  signal.throwIfAborted();
+  const data = await file.arrayBuffer();
+  signal.throwIfAborted();
+  const task = pdf.getDocument({ data, useWorkerFetch: false });
   if (password) {
     task.onPassword = async (reply: (password: string | Error) => void, reason: number) => {
       const value = await password(reason === pdf.PasswordResponses.INCORRECT_PASSWORD);
@@ -27,8 +54,14 @@ export async function readStatement(file: File, progress: (page: number, total: 
   const rows: ParsedRow[] = [];
   const emptyPages: number[] = [];
   const scannedPages: number[] = [];
+  const notes: string[] = [];
+  const mode = devOcr?.mode ?? 'tesseract';
+  let dockerPages: Map<number, ParsedRow[]> | undefined;
+  let dockerCount = 0;
+  let nativeCount = 0;
   let scanner: Awaited<ReturnType<typeof import('./pb-scanner').startScanner>> | undefined;
-  const cancel = () => { void task.destroy(); };
+  let destroying: Promise<void> | undefined;
+  const cancel = () => { destroying = task.destroy(); };
   signal.addEventListener('abort', cancel, { once: true });
   try {
     signal.throwIfAborted();
@@ -37,32 +70,52 @@ export async function readStatement(file: File, progress: (page: number, total: 
     for (let number = 1; number <= doc.numPages; number++) {
       signal.throwIfAborted();
       progress(number, doc.numPages);
+      signal.throwIfAborted();
       const page = await doc.getPage(number);
       const content = await page.getTextContent();
+      signal.throwIfAborted();
       const items = content.items.flatMap(item => 'str' in item ? [item] : []);
       let parsed = parsePdfPageItems(items, file.name, number, '', context);
-      if (!parsed.length) {
-        progress(number, doc.numPages, true);
-        try {
-          const { startScanner } = await import('./pb-scanner');
-          scanner ??= await startScanner(signal, context);
-          parsed = await scanner.scan(page, file.name);
-          if (parsed.length) scannedPages.push(number);
-        } catch {
-          signal.throwIfAborted();
-          // A scan failure must not discard readable pages in the same statement.
+      if (!parsed.length || devOcr?.force) {
+        if (mode !== 'tesseract' && !dockerPages) {
+          progress(number, doc.numPages, 'Docker OCR');
+          try {
+            dockerPages = await readDockerPages(file, signal);
+          } catch (error) {
+            signal.throwIfAborted();
+            dockerPages = new Map();
+            notes.push(error instanceof Error && error.message.startsWith('Docker OCR cleanup')
+              ? error.message : 'Docker OCR unavailable. Check the service and sign-in.');
+          }
         }
-      }
+        let scanned = dockerPages?.get(number);
+        if (scanned?.length) dockerCount++;
+        else if (mode !== 'service') {
+          progress(number, doc.numPages, 'Tesseract.js');
+          try {
+            const { startScanner } = await import('./pb-scanner');
+            scanner ??= await startScanner(signal, context);
+            scanned = await scanner.scan(page, file.name);
+          } catch {
+            signal.throwIfAborted();
+          }
+        }
+        if (scanned?.length) {
+          parsed = scanned;
+          scannedPages.push(number);
+        } else if (parsed.length) nativeCount++;
+      } else nativeCount++;
       if (!parsed.length) emptyPages.push(number);
-      rows.push(...parsed);
+      for (const row of parsed) rows.push(row);
       page.cleanup();
     }
   } finally {
     signal.removeEventListener('abort', cancel);
-    await scanner?.close();
-    if (!signal.aborted) await task.destroy();
+    await Promise.all([scanner?.close(), destroying ?? task.destroy()]);
   }
-  return { rows, emptyPages, scannedPages };
+  signal.throwIfAborted();
+  const sources = devOcr ? `Pages used · Docker ${dockerCount} · Tesseract.js ${scannedPages.length - dockerCount} · PDF text ${nativeCount}` : undefined;
+  return { rows, emptyPages, scannedPages, notes, sources };
 }
 
 export const categories = ['Uncategorized', 'Salary', 'Interest', 'Refunds', 'Food', 'Travel', 'Shopping', 'Bills', 'Rent', 'Transfers', 'Other'];

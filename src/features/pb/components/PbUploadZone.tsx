@@ -1,9 +1,11 @@
 'use client';
 
 import { useState, type DragEvent } from 'react';
+import type { DevOcr } from '../lib/pb-review';
 import { Check, FileText, LoaderCircle, TriangleAlert, FileSearch } from 'lucide-react';
 
 export type PbUploadFile = {
+  sources?: string;
   id: number;
   name: string;
   size: number;
@@ -17,13 +19,14 @@ function formatFileSize(size: number): string {
 }
 
 type Props = {
+  devOcr?: DevOcr;
   isPending: boolean;
   files: PbUploadFile[];
   onSelectFiles: (files: File[]) => void;
 };
 
 /** Drag-and-drop / browse control for reading a bank statement. */
-export function PbUploadZone({ isPending, files, onSelectFiles }: Props) {
+export function PbUploadZone({ isPending, files, onSelectFiles, devOcr }: Props) {
   const [dragging, setDragging] = useState(false);
   const [hovered, setHovered] = useState(false);
 
@@ -80,7 +83,12 @@ export function PbUploadZone({ isPending, files, onSelectFiles }: Props) {
         <div>
           <p className="text-xs font-semibold">Drop a PDF, DOC or DOCX</p>
           <p className="mt-0.5 text-[11px] text-muted-foreground">or browse · up to 15 MB each</p>
-          <p className="mt-2 text-xs text-accent">Processed on this device only</p>
+          <p className="mt-2 text-xs text-accent">{devOcr
+            ? `DEV · ${{ auto: 'Docker → Tesseract.js', service: 'Docker only', tesseract: 'Tesseract.js only' }[devOcr.mode]} · ${devOcr.force ? 'Force OCR' : 'Text first'}`
+            : 'Processed on this device only'}</p>
+          {devOcr && devOcr.mode !== 'tesseract' && <p className="mt-1 text-xs text-muted-foreground">
+            OCR sends the full PDF to Docker through this local app.
+          </p>}
         </div>
       </label>
       {files.length > 0 ? (
@@ -92,6 +100,7 @@ export function PbUploadZone({ isPending, files, onSelectFiles }: Props) {
                 <span className="block truncate text-[11px] font-medium">{file.name}</span>
                 <span className="block text-[10px] text-muted-foreground">
                   {formatFileSize(file.size)} · {file.status === 'complete' ? 'Read locally' : file.status === 'failed' ? 'Failed' : file.status === 'reading' ? 'Processing' : 'Queued'}
+                  {file.sources && <span className="block text-accent">{file.sources}</span>}
                 </span>
               </span>
               {file.status === 'complete' ? <Check aria-label="Reading complete" className="size-4 shrink-0 text-success" /> : null}

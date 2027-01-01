@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Landmark } from 'lucide-react';
 import { PbLocalReview } from './PbLocalReview';
+import type { DevOcr } from '../lib/pb-review';
 import { ToastViewport } from '@/components/ui/toast';
 import { PbAccountSettingsDialog } from '@/features/pb/components/PbAccountSettingsDialog';
 import { PbEntryTable } from '@/features/pb/components/PbEntryTable';
@@ -10,6 +11,7 @@ import { PbExportControls } from '@/features/pb/components/PbExportControls';
 import type { PbAccountRecord, PbEntryRecord } from '@/features/pb/types/pb.types';
 
 type Props = {
+  devOcr?: DevOcr;
   accounts: PbAccountRecord[];
   deletedAccounts: PbAccountRecord[];
   entries: PbEntryRecord[];
@@ -17,7 +19,7 @@ type Props = {
   advanced: boolean;
 };
 
-export function PbWorkspace({ accounts = [], deletedAccounts = [], entries = [], advanced }: Props) {
+export function PbWorkspace({ accounts = [], deletedAccounts = [], entries = [], advanced, devOcr }: Props) {
   const initializedAccount = useRef(accounts.length > 0);
   const [selectedAccount, setSelectedAccount] = useState(accounts[0]?.id ?? '');
   useEffect(() => {
@@ -73,7 +75,7 @@ export function PbWorkspace({ accounts = [], deletedAccounts = [], entries = [],
         <PbExportControls selectedAccountId={selectedAccount} selectedAccountName={selected?.accountName} />
       </section>
 
-      <PbLocalReview advanced={advanced} savedEntries={accountEntries} />
+      <PbLocalReview advanced={advanced} savedEntries={accountEntries} devOcr={devOcr} />
 
       <PbEntryTable
         entries={entries}

@@ -1,5 +1,7 @@
 import './passbook.css';
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
+import { getPbDevOcr } from '@/lib/config/env';
 import { PbDisplay } from '@/features/pb/components/PbDisplay';
 import { PbWorkspace } from '@/features/pb/components/PbWorkspace';
 import { listDeletedPbAccounts, listPbAccounts, listPbEntries } from '@/features/pb/services/pb.service';
@@ -22,6 +24,7 @@ export default async function PbPage() {
   return (
     <PbDisplay>
       <PbWorkspace
+        devOcr={getPbDevOcr((await headers()).get('host'))}
         accounts={accounts}
         deletedAccounts={deletedAccounts}
         entries={entries}

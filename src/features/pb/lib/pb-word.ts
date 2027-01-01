@@ -36,9 +36,11 @@ export function parseWordTable(lines: string[][], name: string) {
   return parsePdfPageItems(items, name, 1, '').map(row => ({ ...row, sourcePage: null }));
 }
 
-export async function readWordStatement(file: File) {
+export async function readWordStatement(file: File, signal: AbortSignal) {
   const { CFB } = await import('xlsx');
+  signal.throwIfAborted();
   const data = new Uint8Array(await file.arrayBuffer());
+  signal.throwIfAborted();
   const archive = CFB.read(data, { type: 'array' });
   const stream = (name: string): Uint8Array => CFB.find(archive, name)?.content;
   const xml = stream('/word/document.xml');

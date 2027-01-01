@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readStatement } from './pb-review';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {
   countPdfDateOccurrences,
@@ -35,16 +36,17 @@ function createSyntheticStatementPdf(): Uint8Array {
   return statementPdf(cells);
 }
 
-function statementPdf(cells: { x: number; y: number; text: string }[]) {
+function statementPdf(cells: { x: number; y: number; text: string }[], pages = 1) {
   const commands = cells
     .map(({ x, y, text }) => `BT /F1 9 Tf 1 0 0 1 ${x} ${y} Tm (${text}) Tj ET`)
     .join('\n');
+  const kids = Array.from({ length: pages }, (_, i) => (i + 5) + ' 0 R');
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 1000 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    `<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${pages} >>`,
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
     `<< /Length ${Buffer.byteLength(commands, 'ascii')} >>\nstream\n${commands}\nendstream`,
+    ...kids.map(() => '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 1000 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>'),
   ];
   let pdf = '%PDF-1.4\n';
   const offsets = [0];
@@ -58,6 +60,85 @@ function statementPdf(cells: { x: number; y: number; text: string }[]) {
   pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
   return new Uint8Array(Buffer.from(pdf, 'ascii'));
 }
+
+// Use PDF.js's Node build with its own worker path for the browser reader tests.
+vi.mock('pdfjs-dist', async () => ({
+  getDocument: (await import('pdfjs-dist/legacy/build/pdf.mjs')).getDocument,
+  GlobalWorkerOptions: {},
+}));
+
+const scan = vi.hoisted(() => vi.fn());
+vi.mock('./pb-scanner', () => ({ startScanner: async () => ({ scan, close: vi.fn() }) }));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  scan.mockReset();
+});
+
+it('uses one Docker job per PDF and falls back only for unmapped pages', async () => {
+  const file = new File([statementPdf([], 2)], 'scan.pdf');
+  const fetch = vi.fn().mockResolvedValue(Response.json({
+    pages: [{ page_number: 1, blocks: [], text: '01/01/2026 Metro DR 10.00 990.00' }], renderDpi: 200,
+  }));
+  vi.stubGlobal('fetch', fetch);
+  scan.mockResolvedValue(parsePdfStatementText('02/01/2026 Salary CR 10.00 1000.00', file.name));
+  const result = await readStatement(file, () => {}, { devOcr: { mode: 'auto', force: false } });
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(fetch).toHaveBeenCalledWith('/api/pb/ocr', expect.objectContaining({ body: file, redirect: 'error' }));
+  expect(scan).toHaveBeenCalledOnce();
+  expect(result.rows.map(row => row.drCr)).toEqual(['DR', 'CR']);
+  expect(result.sources).toContain('Docker 1 · Tesseract.js 1');
+});
+
+it.each(['auto', 'service', 'tesseract'] as const)('respects %s mode when Docker is offline', async mode => {
+  const fetch = vi.fn().mockRejectedValue(new Error('offline'));
+  vi.stubGlobal('fetch', fetch);
+  scan.mockResolvedValue([]);
+  const result = await readStatement(sampleFile(1), () => {}, { devOcr: { mode, force: true } });
+  expect(fetch).toHaveBeenCalledTimes(mode === 'tesseract' ? 0 : 1);
+  expect(scan).toHaveBeenCalledTimes(mode === 'service' ? 0 : 1);
+  expect(result.rows).toHaveLength(40);
+});
+
+it('never submits a scanned PDF without the dev configuration', async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal('fetch', fetch);
+  scan.mockResolvedValue([]);
+  await readStatement(new File([statementPdf([])], 'sample.pdf'), () => {});
+  expect(fetch).not.toHaveBeenCalled();
+  expect(scan).toHaveBeenCalledOnce();
+});
+
+function sampleFile(pages: number) {
+  const cells = Array.from({ length: 40 }, (_, i) => ({
+    x: 25, y: 740 - 16 * i, text: '01/01/2026 Metro DR 10.00 990.00',
+  }));
+  return new File([statementPdf(cells, pages)], 'sample.pdf');
+}
+
+it('reads 10,000 text transactions at the page limit with fetch blocked', async () => {
+  const fetch = vi.fn().mockRejectedValue(new Error('offline'));
+  vi.stubGlobal('fetch', fetch);
+  try {
+    const result = await readStatement(sampleFile(250), () => {});
+    expect(result.rows).toHaveLength(10_000);
+    expect(result.rows.at(-1)?.sourcePage).toBe(250);
+    expect(result.emptyPages).toEqual([]);
+    expect(result.scannedPages).toEqual([]);
+    expect(fetch).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+}, 20000);
+
+it('stops between pages and can read the next file', async () => {
+  const controller = new AbortController();
+  const read = readStatement(sampleFile(3), page => {
+    if (page === 2) controller.abort();
+  }, { signal: controller.signal });
+  await expect(read).rejects.toMatchObject({ name: 'AbortError' });
+  expect((await readStatement(sampleFile(1), () => {})).rows).toHaveLength(40);
+});
 
 describe('parsePdfStatementText', () => {
   it('maps a debit statement row without treating the date or cheque number as amounts', () => {

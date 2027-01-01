@@ -50,6 +50,8 @@ export class LocalOcrProcessingError extends Error {
   }
 }
 
+export class LocalOcrCleanupError extends LocalOcrUnavailableError {}
+
 const requestTimeoutMs = 30_000;
 const jobTimeoutMs = 15 * 60 * 1000;
 
@@ -74,7 +76,9 @@ async function fetchService(
   timeoutMs = requestTimeoutMs,
 ): Promise<Response> {
   try {
-    return await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+    const timeout = AbortSignal.timeout(timeoutMs);
+    return await fetch(url, { ...init, cache: 'no-store', redirect: 'error',
+      signal: init.signal ? AbortSignal.any([timeout, init.signal]) : timeout });
   } catch {
     throw new LocalOcrUnavailableError(message);
   }
@@ -101,10 +105,11 @@ async function deleteJob(baseUrl: string, jobId: string): Promise<void> {
     try {
       response = await fetch(jobUrl, {
         method: 'DELETE',
+        redirect: 'error',
         signal: AbortSignal.timeout(5_000),
       });
     } catch {
-      throw new LocalOcrUnavailableError(
+      throw new LocalOcrCleanupError(
         'The local OCR service could not confirm document cleanup. The statement was not imported; check the OCR service dashboard.',
       );
     }
@@ -116,10 +121,11 @@ async function deleteJob(baseUrl: string, jobId: string): Promise<void> {
       try {
         await fetch(getEndpoint(baseUrl, `v1/jobs/${jobId}/cancel`), {
           method: 'POST',
+          redirect: 'error',
           signal: AbortSignal.timeout(5_000),
         });
       } catch {
-        throw new LocalOcrUnavailableError(
+        throw new LocalOcrCleanupError(
           'The local OCR service could not cancel and clean up its temporary document. The statement was not imported; check the OCR service dashboard.',
         );
       }
@@ -128,7 +134,7 @@ async function deleteJob(baseUrl: string, jobId: string): Promise<void> {
     await wait(250);
   }
 
-  throw new LocalOcrUnavailableError(
+  throw new LocalOcrCleanupError(
     'The local OCR service could not confirm document cleanup. The statement was not imported; check the OCR service dashboard.',
   );
 }
@@ -136,11 +142,12 @@ async function deleteJob(baseUrl: string, jobId: string): Promise<void> {
 export async function recognizePdfWithLocalOcr(
   fileName: string,
   bytes: ArrayBuffer,
+  signal?: AbortSignal,
 ): Promise<{ pages: LocalOcrPage[]; renderDpi: number }> {
   const baseUrl = getServiceBaseUrl();
   const enginesResponse = await fetchService(
     getEndpoint(baseUrl, 'v1/engines'),
-    { method: 'GET' },
+    { method: 'GET', signal },
     'The local OCR service is not responding. Start it on 127.0.0.1:8000 and try again.',
   );
   if (!enginesResponse.ok) {
@@ -167,6 +174,8 @@ export async function recognizePdfWithLocalOcr(
   form.set('language', engine === 'rapidocr' ? 'en' : 'eng');
   form.set('output_format', 'json');
 
+  signal?.throwIfAborted();
+  // Finish submission to obtain the job ID even if the client cancels during upload.
   const submitResponse = await fetchService(
     getEndpoint(baseUrl, 'v1/ocr'),
     { method: 'POST', body: form },
@@ -191,9 +200,10 @@ export async function recognizePdfWithLocalOcr(
 
   try {
     while (Date.now() < deadline) {
+      signal?.throwIfAborted();
       const statusResponse = await fetchService(
         jobUrl,
-        { method: 'GET' },
+        { method: 'GET', signal },
         'The connection to the local OCR service was interrupted. Try the import again.',
       );
       if (!statusResponse.ok) {
@@ -216,7 +226,7 @@ export async function recognizePdfWithLocalOcr(
       if (job.data.status === 'COMPLETED') {
         const resultResponse = await fetchService(
           getEndpoint(baseUrl, `v1/jobs/${jobId}/result`),
-          { method: 'GET' },
+          { method: 'GET', signal },
           'The local OCR service could not return the recognized text.',
         );
         if (!resultResponse.ok) {

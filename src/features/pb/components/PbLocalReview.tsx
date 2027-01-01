@@ -13,13 +13,15 @@ import { Dialog } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { TextInput } from '@/components/ui/form-controls';
 import { PbPrint, usePbAmounts } from './PbDisplay';
-import { categories, readStatement, suggestCategory, summarizeRows } from '../lib/pb-review';
+import { categories, readStatement, suggestCategory, summarizeRows, type DevOcr } from '../lib/pb-review';
 import { PbUploadZone, type PbUploadFile } from './PbUploadZone';
 
 const card = 'rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5';
 const pageSize = 50;
 
-export function PbLocalReview({ advanced, savedEntries }: { advanced: boolean; savedEntries: PbChartEntry[] }) {
+export function PbLocalReview({ advanced, savedEntries, devOcr }: {
+  advanced: boolean; savedEntries: PbChartEntry[]; devOcr?: DevOcr;
+}) {
   const { hidden, money } = usePbAmounts();
   const [showSaved, setShowSaved] = useState(false);
   const [rows, setRows] = useState<LocalRow[]>([]);
@@ -90,8 +92,8 @@ export function PbLocalReview({ advanced, savedEntries }: { advanced: boolean; s
     for (const [index, file] of filesToRead.entries()) {
       if (!mounted.current) break;
       const id = queue[index]!.id;
-      function status(status: PbUploadFile['status']) {
-        setFiles(current => current.map(item => item.id === id ? { ...item, status } : item));
+      function status(status: PbUploadFile['status'], sources?: string) {
+        setFiles(current => current.map(item => item.id === id ? { ...item, status, sources } : item));
       }
       if ([...files, ...queue.slice(0, index)].some(item =>
         item.status !== 'failed' && item.name === file.name && item.size === file.size)) {
@@ -103,11 +105,14 @@ export function PbLocalReview({ advanced, savedEntries }: { advanced: boolean; s
       setProgress('Opening statement…');
       try {
         const result = await readStatement(file, (n, total, scan) =>
-          setProgress((scan ? 'Scanning page ' : 'Reading page ') + n + ' of ' + total), {
+          setProgress(scan === 'Docker OCR' ? 'Docker OCR · scanning PDF…'
+            : (scan ? scan + ' · page ' : 'Reading page ') + n + ' of ' + total), {
+          devOcr,
           signal: controller.signal,
           password: retry => new Promise(resolve => setUnlock({ name: file.name, retry, resolve })),
         });
         controller.signal.throwIfAborted();
+        if (result.notes.length) setWarnings(current => [...current, ...result.notes.map(note => file.name + ' — ' + note)]);
         if (result.scannedPages.length) {
           setWarnings(current => [...current, file.name + ' — check OCR results on pages ' + result.scannedPages.join(', ')]);
         }
@@ -117,7 +122,7 @@ export function PbLocalReview({ advanced, savedEntries }: { advanced: boolean; s
         }
         setRows(current => [...current, ...result.rows.map(row => ({ ...row, fileId: id, category: suggestCategory(row) }))]);
         setShowSaved(false);
-        status('complete');
+        status('complete', result.sources);
       } catch (error) {
         const reason = controller.signal.aborted ? 'Reading cancelled.'
           : error instanceof Error && error.name === 'PasswordException' ? 'Choose an unlocked PDF.'
@@ -136,9 +141,12 @@ export function PbLocalReview({ advanced, savedEntries }: { advanced: boolean; s
     return rows.filter(row => !row.excluded && (!onlyIssues || issues.has(row)) && (!from || row.date >= from) && (!to || row.date <= to) &&
       [row.particulars, row.chequeNo, row.sourceFileName, row.bankName].join(' ').toLowerCase().includes(query));
   }, [rows, search, from, to, onlyIssues, issues]);
-  const groups = useMemo(() => summarizeRows(matches).groups, [matches]);
-  const visible = advanced && group ? matches.filter(row => row.drCr + ' · ' + row.category === group) : matches;
-  const { incoming, outgoing, net } = summarizeRows(visible);
+  const summary = useMemo(() => summarizeRows(matches), [matches]);
+  const { groups } = summary;
+  const visible = useMemo(() => advanced && group
+    ? matches.filter(row => row.drCr + ' · ' + row.category === group) : matches, [matches, advanced, group]);
+  const { incoming, outgoing, net } = useMemo(() => visible === matches
+    ? summary : summarizeRows(visible), [visible, matches, summary]);
   const filename = useMemo(() => pbExcelFilename(visible), [visible]);
   const current = Math.min(page, Math.max(0, Math.ceil(visible.length / pageSize) - 1));
 
@@ -167,7 +175,7 @@ export function PbLocalReview({ advanced, savedEntries }: { advanced: boolean; s
             </select>
           ) : null} />
         <div className="flex min-w-0 flex-col gap-2">
-          <PbUploadZone isPending={busy} files={files} onSelectFiles={read} />
+          <PbUploadZone isPending={busy} files={files} onSelectFiles={read} devOcr={devOcr} />
           {files.length > 0 && <Button className="self-end" size="sm" variant="secondary" disabled={busy}
             onClick={() => { setRows([]); setHistory([]); setFiles([]); setWarnings([]); resetFilters(); }}>Clear local files</Button>}
         </div>
