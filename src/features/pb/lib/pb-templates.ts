@@ -3,12 +3,14 @@ import type { PdfTextItem, StatementColumn } from './pb-parser';
 const headings: Partial<Record<StatementColumn, RegExp>> = {
   date: /^(date|txndate|trandate|transactiondate|postingdate)$/,
   valueDate: /^(valuedt|valuedate)$/,
-  chequeNo: /^(chqrefno|chqno|chequeno|chqueno|chequenumber|refnochequeno|refnochqno|chequereference|chqrefnumber)$/,
-  particulars: /^(description|narration|transactionremarks|remarks|particulars|transactionparticulars)$/,
-  withdrawals: /^(withdrawals?|withdrawls?|withdrawalamt|withdrawalamount|debit|debitamount)(inr|rs)?$/,
-  deposits: /^(deposits?|depositamt|depositamount|credit|creditamount)(inr|rs)?$/,
+  chequeNo: /^(?:(?:chq|cheque|chque)?(?:ref|reference)|chq|cheque|chque|transactionid|txnref|utr)(?:no|number|id)?$|^refno(?:cheque|chq)no$/,
+  particulars: /^(description|details|narration|transactionremarks|remarks|particulars|transactionparticulars|transactiondetails|transactiondescription)$/,
+  withdrawals: /^(withdrawals?|withdrawls?|debits?|moneyout|paidout|dr)(amt|amount)?(dr)?(inr|rs)?$/,
+  deposits: /^(deposits?|credits?|moneyin|paidin|cr)(amt|amount)?(cr)?(inr|rs)?$/,
+  amount: /^(transaction)?amount(inr|rs)?$/,
+  drCr: /^(drcr|crdr|debitcredit|type)$/,
   balance: /^(balance|closingbalance|runningbalance)(inr|rs)?$/,
-  serial: /^(sno|srno|slno)$/,
+  serial: /^(sno|srno|slno|serialno|serialnumber)$/,
   branch: /^(branch|sol|brcode|branchcode)$/,
 };
 
@@ -30,6 +32,7 @@ export type BankLayout = {
   name: string;
   columns: Map<StatementColumn, number>;
   labels: Map<StatementColumn, string>;
+  bounds: Map<StatementColumn, [number, number]>;
   bankName: string;
 };
 
@@ -41,25 +44,29 @@ export function identifyLayout(items: PdfTextItem[], title: string): BankLayout 
   if (!header.includes('balance') || !header.includes('date') || /bankname|tds|netamt/.test(header)) return;
   const columns = new Map<StatementColumn, number>();
   const labels = new Map<StatementColumn, string>();
+  const bounds = new Map<StatementColumn, [number, number]>();
   // PDF text runs and OCR words can split a heading such as "Ref No / Cheque No".
   for (let i = 0; i < items.length; i++) {
     for (let end = Math.min(items.length, i + 6); end > i; end--) {
       const label = normalized.slice(i, end).join('');
-      const key = (Object.keys(headings) as StatementColumn[]).find(k => headings[k]!.test(label));
+      // Adjacent Debit and Credit columns are distinct, unlike a single "Dr/Cr" label.
+      const key = (Object.keys(headings) as StatementColumn[]).find(k =>
+        headings[k]!.test(label) && (k !== 'drCr' || end === i + 1 || normalized.includes('amount')));
       if (!key) continue;
       const start = items[i]!.transform[4]!;
       const last = items[end - 1]!;
       columns.set(key, (start + last.transform[4]! + (last.width ?? 0)) / 2);
+      bounds.set(key, [start, last.transform[4]! + (last.width ?? 0)]);
       labels.set(key, items.slice(i, end).map(item => item.str).join(' '));
       i = end - 1;
       break;
     }
   }
   if (!columns.has('date') || !columns.has('particulars') || !columns.has('balance') ||
-      !columns.has('deposits') || !columns.has('withdrawals')) return;
+      !(columns.has('amount') || (columns.has('deposits') && columns.has('withdrawals')))) return;
 
   const profile = templates.find(template => template.brand.test(title) && template.signature.every(key => header.includes(key))) ??
     templates.find(template => template.name !== 'Indian Bank' && template.signature.every(key => header.includes(key)));
-  if (!profile) return;
-  return { name: profile.name, columns, labels, bankName: profile.brand.test(title) ? profile.name : '' };
+  return { name: profile?.name ?? 'General', columns, labels, bounds,
+    bankName: profile?.brand.test(title) ? profile.name : '' };
 }

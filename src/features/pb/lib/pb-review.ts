@@ -1,20 +1,34 @@
-import { getPdfOcrColumnLayout, parsePdfOcrPage, parsePdfPageItems, type ParsedRow } from './pb-parser';
+import { reconcileDirections, getPdfOcrColumnLayout, hasOcrTransactions, parsePdfOcrPage, parsePdfPageItems, type ParsedRow } from './pb-parser';
+import { isStatementPage } from './pb-page-detection';
 import type { LocalOcrPage } from '../services/local-ocr.service';
 
 export type DevOcr = { mode: 'auto' | 'service' | 'tesseract'; force: boolean };
 
-async function readDockerPages(file: File, signal: AbortSignal) {
+class CleanupError extends Error {}
+
+async function readDockerPages(file: File, signal: AbortSignal, selected: Set<number>, total: number, password?: string) {
+  const body = password || selected.size !== total ? new FormData() : file;
+  if (body instanceof FormData) {
+    body.set('file', file, 'statement.pdf');
+    if (password) body.set('password', password);
+    if (selected.size !== total) body.set('page_range', [...selected].join(','));
+  }
   const response = await fetch('/api/pb/ocr', {
-    method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: file,
+    method: 'POST', body, headers: body instanceof FormData ? undefined : { 'Content-Type': 'application/pdf' },
     redirect: 'error', mode: 'same-origin', cache: 'no-store', signal,
   });
-  if (response.status === 409) throw new Error('Docker OCR cleanup unconfirmed. Check the local OCR dashboard.');
-  if (!response.ok) throw new Error('Docker OCR unavailable');
+  if (response.status === 409) throw new CleanupError('Could not confirm removal of the temporary copy. Check your local storage.');
+  if (!response.ok) throw new Error('Statement processing unavailable');
   const { pages, renderDpi }: { pages: LocalOcrPage[]; renderDpi: number } = await response.json();
-  const result = new Map<number, ParsedRow[]>();
+  const result = new Map<number, ParsedRow[] | null>();
   const context = {};
   let layout: ReturnType<typeof getPdfOcrColumnLayout>;
   for (const page of pages.sort((a, b) => a.page_number - b.page_number)) {
+    if (!selected.has(page.page_number)) continue;
+    if ((page.text.trim() || page.blocks.length) && !hasOcrTransactions(page.blocks, page.text, renderDpi)) {
+      result.set(page.page_number, null);
+      continue;
+    }
     layout = getPdfOcrColumnLayout(page.blocks, renderDpi) ?? layout;
     result.set(page.page_number, parsePdfOcrPage(page.blocks, page.text, file.name, page.page_number,
       '', renderDpi, layout, context));
@@ -28,7 +42,7 @@ type ReadOptions = {
   password?: (retry: boolean) => Promise<string | null>;
 };
 
-export async function readStatement(file: File, progress: (page: number, total: number, scanning?: string) => void,
+export async function readStatement(file: File, progress: (page: number, total: number, stage: 'checking' | 'batch' | 'processing' | 'finalizing') => void,
   { signal = new AbortController().signal, password, devOcr }: ReadOptions = {}) {
   signal.throwIfAborted();
   if (!/\.(pdf|docx?)$/i.test(file.name) || !file.size || file.size > 15 * 1024 * 1024) {
@@ -36,7 +50,9 @@ export async function readStatement(file: File, progress: (page: number, total: 
   }
   if (/\.docx?$/i.test(file.name)) {
     const { readWordStatement } = await import('./pb-word');
-    return { rows: await readWordStatement(file, signal), pageCount: undefined, emptyPages: [], scannedPages: [], notes: [], sources: undefined };
+    const rows = await readWordStatement(file, signal);
+    progress(1, 1, 'finalizing');
+    return { rows, pageCount: undefined, emptyPages: [], scannedPages: [], notes: [], sources: undefined };
   }
   const pdf = await import('pdfjs-dist');
   // Only the browser needs the bundled worker asset. Node uses PDF.js's legacy worker.
@@ -47,9 +63,11 @@ export async function readStatement(file: File, progress: (page: number, total: 
   const data = await file.arrayBuffer();
   signal.throwIfAborted();
   const task = pdf.getDocument({ data, useWorkerFetch: false });
+  let acceptedPassword: string | undefined;
   if (password) {
     task.onPassword = async (reply: (password: string | Error) => void, reason: number) => {
       const value = await password(reason === pdf.PasswordResponses.INCORRECT_PASSWORD);
+      acceptedPassword = value ?? undefined;
       reply(value ?? new Error('Cancelled'));
     };
   }
@@ -59,7 +77,7 @@ export async function readStatement(file: File, progress: (page: number, total: 
   const scannedPages: number[] = [];
   const notes: string[] = [];
   const mode = devOcr?.mode ?? 'tesseract';
-  let dockerPages: Map<number, ParsedRow[]> | undefined;
+  let dockerPages: Awaited<ReturnType<typeof readDockerPages>> | undefined;
   let dockerCount = 0;
   let nativeCount = 0;
   let pageCount = 0;
@@ -72,53 +90,77 @@ export async function readStatement(file: File, progress: (page: number, total: 
     const doc = await task.promise;
     pageCount = doc.numPages;
     if (doc.numPages > 250) throw new Error('Choose a PDF with at most 250 pages.');
+    const candidates = new Map<number, ParsedRow[]>();
     for (let number = 1; number <= doc.numPages; number++) {
       signal.throwIfAborted();
-      progress(number, doc.numPages);
+      progress(number, doc.numPages, 'checking');
       signal.throwIfAborted();
       const page = await doc.getPage(number);
-      const content = await page.getTextContent();
+
+      try {
+        const content = await page.getTextContent();
+        signal.throwIfAborted();
+        const items = content.items.flatMap(item => 'str' in item ? [item] : []);
+        if (await isStatementPage(page, items, signal)) {
+          candidates.set(number, parsePdfPageItems(items, file.name, number, '', context));
+        }
+      } finally {
+        page.cleanup();
+      }
+    }
+    const selected = new Set(candidates.keys());
+    for (const [number, native] of candidates) {
       signal.throwIfAborted();
-      const items = content.items.flatMap(item => 'str' in item ? [item] : []);
-      let parsed = parsePdfPageItems(items, file.name, number, '', context);
-      if (!parsed.length || devOcr?.force) {
+      let parsed = devOcr?.force ? [] : native;
+      if (!parsed.length) {
         if (mode !== 'tesseract' && !dockerPages) {
-          progress(number, doc.numPages, 'Docker OCR');
+          progress(number, doc.numPages, 'batch');
           try {
-            dockerPages = await readDockerPages(file, signal);
+            dockerPages = await readDockerPages(file, signal, selected, pageCount, acceptedPassword);
           } catch (error) {
             signal.throwIfAborted();
             dockerPages = new Map();
-            notes.push(error instanceof Error && error.message.startsWith('Docker OCR cleanup')
-              ? error.message : 'Docker OCR unavailable. Check the service and sign-in.');
+            notes.push(error instanceof CleanupError
+              ? error.message : 'Some pages needed another reading attempt. Check the extracted transactions.');
+          } finally {
+            acceptedPassword = undefined;
           }
         }
         let scanned = dockerPages?.get(number);
+        if (scanned === null && !native.length) continue;
         if (scanned?.length) dockerCount++;
-        else if (mode !== 'service') {
-          progress(number, doc.numPages, devOcr ? 'Tesseract.js' : undefined);
+        else if (scanned !== null && mode !== 'service') {
+          progress(number, doc.numPages, 'processing');
+          const page = await doc.getPage(number);
           try {
             const { startScanner } = await import('./pb-scanner');
-            scanner ??= await startScanner(signal, context);
+            scanner ??= await startScanner(signal, {});
             scanned = await scanner.scan(page, file.name);
           } catch {
             signal.throwIfAborted();
+          } finally {
+            page.cleanup();
           }
         }
         if (scanned?.length) {
           parsed = scanned;
           scannedPages.push(number);
-        } else if (parsed.length) nativeCount++;
+        } else if (devOcr?.force) {
+          parsed = native;
+          if (parsed.length) nativeCount++;
+        }
       } else nativeCount++;
       if (!parsed.length) emptyPages.push(number);
       for (const row of parsed) rows.push(row);
-      page.cleanup();
     }
+    signal.throwIfAborted();
+    progress(pageCount, pageCount, 'finalizing');
   } finally {
     signal.removeEventListener('abort', cancel);
     await Promise.all([scanner?.close(), destroying ?? task.destroy()]);
   }
   signal.throwIfAborted();
+  reconcileDirections(rows);
   const sources = devOcr ? `Pages used · Docker ${dockerCount} · Tesseract.js ${scannedPages.length - dockerCount} · PDF text ${nativeCount}` : undefined;
   return { rows, pageCount, emptyPages, scannedPages, notes, sources };
 }

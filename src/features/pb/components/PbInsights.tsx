@@ -3,14 +3,14 @@ import { ArrowRightLeft, ChevronRight, Repeat2, TrendingUp } from 'lucide-react'
 import { Button } from '@/components/ui/button';
 import { usePbAmounts } from './PbDisplay';
 import { Dialog } from '@/components/ui/dialog';
-import { TextInput } from '@/components/ui/form-controls';
+import { SelectInput, TextInput } from '@/components/ui/form-controls';
 import { formatStatementAmount } from '../lib/format';
 import { analyzeStatements, monthSummary, priorMonth, type InsightRow } from '../lib/pb-insights';
 import { categories } from '../lib/pb-review';
 
 const currency = (paise: number) => '₹' + formatStatementAmount(paise / 100);
 const monthLabel = (month: string) => new Date(month + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
-const select = 'h-8 min-w-0 rounded-md border border-border bg-surface px-2 text-xs';
+const select = 'h-8! min-w-0 px-2! text-xs!';
 const tile = 'rounded-xl border border-border bg-surface p-3 text-left hover:border-accent focus-visible:outline-accent motion-safe:transition-colors cursor-pointer';
 
 export function PbInsights({ rows, source }: { rows: InsightRow[]; source: 'Local' | 'Saved' }) {
@@ -40,9 +40,9 @@ export function PbInsights({ rows, source }: { rows: InsightRow[]; source: 'Loca
           <h3 className="flex items-center gap-2 text-sm font-semibold"><TrendingUp size={16} className="text-accent" />{source} monthly insights</h3>
           <p className="mt-1 text-xs text-muted-foreground">Based on matching rows across all pages. Months may be partial.</p>
         </div>
-        <select aria-label={source + ' insights month'} className={select} value={month} onChange={event => setSelected(event.target.value)}>
+        <SelectInput aria-label={source + ' insights month'} className={select} value={month} onChange={event => setSelected(event.target.value)}>
           {analysis.months.map(key => <option key={key} value={key}>{monthLabel(key)}</option>)}
-        </select>
+        </SelectInput>
       </div>
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         {(['Income', 'Spending', 'Refunds', 'Transfers'] as const).map(kind =>
@@ -105,14 +105,14 @@ export function PbInsights({ rows, source }: { rows: InsightRow[]; source: 'Loca
           const data = new FormData(event.currentTarget);
           setRules(current => new Map(current).set(String(data.get('merchant')), String(data.get('category'))));
         }}>
-          <select name="merchant" className={select} aria-label="Merchant and direction" required defaultValue="">
+          <SelectInput name="merchant" className={select} aria-label="Merchant and direction" required defaultValue="">
             <option value="" disabled>Choose merchant and direction</option>
-            {analysis.merchants.map(name => <option key={name}>{name}</option>)}
-          </select>
-          <select name="category" className={select} aria-label="Rule category" required defaultValue="">
+            {analysis.merchants.map(name => <option key={name} value={name}>{name}</option>)}
+          </SelectInput>
+          <SelectInput name="category" className={select} aria-label="Rule category" required defaultValue="">
             <option value="" disabled>Category</option>
-            {categories.map(name => <option key={name}>{name}</option>)}
-          </select>
+            {categories.map(name => <option key={name} value={name}>{name}</option>)}
+          </SelectInput>
           <Button type="submit" size="sm" className="h-8!">Apply rule</Button>
         </form>
         {[...rules].map(([key, value]) => <div key={key} className="mt-2 flex flex-wrap items-center gap-2 break-all">

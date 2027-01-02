@@ -14,7 +14,7 @@ import { PbSummaryCards } from './PbSummaryCards';
 import type { PbEntryRecord, PbAccountRecord } from '../types/pb.types';
 import { Dialog } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { TextInput } from '@/components/ui/form-controls';
+import { SelectInput, TextInput } from '@/components/ui/form-controls';
 import { PbPrint, usePbAmounts } from './PbDisplay';
 import { categories, readStatement, suggestCategory, summarizeRows, type DevOcr } from '../lib/pb-review';
 import { PbUploadZone, type PbUploadFile } from './PbUploadZone';
@@ -151,8 +151,8 @@ export function PbLocalReview({ advanced, savedEntries, devOcr, accounts, accoun
     for (const [index, file] of filesToRead.entries()) {
       if (!mounted.current) break;
       const id = queue[index]!.id;
-      function status(status: PbUploadFile['status'], sources?: string, message?: string) {
-        setFiles(current => current.map(item => item.id === id ? { ...item, status, sources, message } : item));
+      function status(status: PbUploadFile['status'], message?: string) {
+        setFiles(current => current.map(item => item.id === id ? { ...item, status, message } : item));
       }
       if ([...files, ...queue.slice(0, index)].some(item =>
         item.status !== 'failed' && item.status !== 'cancelled' && item.name === file.name && item.size === file.size)) {
@@ -163,9 +163,11 @@ export function PbLocalReview({ advanced, savedEntries, devOcr, accounts, accoun
       status('reading');
       setProgress('Opening statement…');
       try {
-        const result = await readStatement(file, (n, total, scan) =>
-          setProgress(scan === 'Docker OCR' ? 'Docker OCR · scanning PDF…'
-            : (scan ? scan + ' · page ' : 'Reading page ') + n + ' of ' + total), {
+        const result = await readStatement(file, (n, total, stage) => {
+          if (stage === 'finalizing') setProgress('Finalizing transactions…');
+          else if (stage === 'batch') setProgress('Processing statement…');
+          else setProgress((stage === 'checking' ? 'Checking' : 'Processing') + ' page ' + n + ' of ' + total + '…');
+        }, {
           devOcr,
           signal: controller.signal,
           password: retry => new Promise(resolve => setUnlock({ name: file.name, retry, resolve })),
@@ -182,7 +184,7 @@ export function PbLocalReview({ advanced, savedEntries, devOcr, accounts, accoun
         added = true;
         const pages = result.pageCount;
         const message = file.name + (pages ? ` · ${pages} ${pages === 1 ? 'page' : 'pages'}` : '') + ' read from upload.';
-        status('complete', result.sources, message);
+        status('complete', message);
         show({ scope: 'pb', tone: 'success', id: 'pb-read-' + id,
           message: <span className="break-words text-success">{message}</span> });
       } catch (error) {
@@ -194,7 +196,7 @@ export function PbLocalReview({ advanced, savedEntries, devOcr, accounts, accoun
           : error instanceof Error && /^(Choose |No transactions)/.test(error.message) ? error.message
           : 'Could not read this file. Try an unlocked, text-based statement.';
         show({ scope: 'pb', tone: 'error', id: 'pb-read-' + id, message: file.name + ' — ' + reason });
-        status('failed', undefined, reason);
+        status('failed', reason);
       }
     }
     active.current = null;
@@ -241,15 +243,15 @@ export function PbLocalReview({ advanced, savedEntries, devOcr, accounts, accoun
       <section aria-label="Statement summary and local import" className="grid gap-3 lg:grid-cols-[minmax(0,2.1fr)_minmax(15rem,1fr)]">
         <PbSummaryCards entries={rows.length && !showSaved ? visible : savedEntries}
           source={rows.length ? (
-            <select className="mt-1 rounded-md border border-border bg-surface px-2 py-1 text-xs"
+            <SelectInput className="mt-1 h-7! px-2! text-xs!"
               aria-label="Cash flow source" value={showSaved ? 'saved' : 'local'}
               onChange={e => setShowSaved(e.target.value === 'saved')}>
               <option value="local">Local review</option>
               <option value="saved">Saved entries</option>
-            </select>
+            </SelectInput>
           ) : null} />
         <div className="flex min-w-0 flex-col gap-2">
-          <PbUploadZone isPending={busy} files={files} onSelectFiles={read} devOcr={devOcr} />
+          <PbUploadZone isPending={busy} files={files} onSelectFiles={read} progress={progress} onCancel={() => active.current?.abort()} />
           {files.length > 0 && <div className="flex flex-wrap items-center justify-end gap-2">
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => {
               if (!pending || window.confirm('Discard this review and all unsaved changes?')) clearDraft();
@@ -260,10 +262,6 @@ export function PbLocalReview({ advanced, savedEntries, devOcr, accounts, accoun
           </div>}
         </div>
       </section>
-      {progress && <div className="flex items-center gap-3">
-        <span role="status" className="text-sm text-accent">{progress}</span>
-        <Button size="sm" variant="secondary" onClick={() => active.current?.abort()}>Cancel file</Button>
-      </div>}
       {unlock && <Dialog open title="Unlock PDF" description={unlock.name}
         onClose={() => { unlock.resolve(null); active.current?.abort(); setUnlock(null); }}>
         <form className="grid gap-3" onSubmit={event => {
@@ -386,11 +384,11 @@ export function PbLocalReview({ advanced, savedEntries, devOcr, accounts, accoun
                       <p className="max-w-64 truncate text-xs text-muted-foreground" title={row.sourceFileName ?? ''}> {row.sourcePage ? 'p. ' + row.sourcePage + ' · ' : ''}{row.sourceFileName}</p>
                     </td>
                     {advanced && <td data-wide="" data-label="Category" className="min-w-44 p-3">
-                      <select className="h-9 w-full rounded-md border border-border bg-surface px-2 text-sm" aria-label={'Category for ' + row.particulars} value={row.category} onChange={e => {
+                      <SelectInput className="min-w-36" aria-label={'Category for ' + row.particulars} value={row.category} onChange={e => {
                         const category = e.target.value;
                         changeRow(row, { ...row, category });
                         setGroup('');
-                      }}>{categories.map(name => <option key={name}>{name}</option>)}</select>
+                      }}>{categories.map(name => <option key={name} value={name}>{name}</option>)}</SelectInput>
                     </td>}
                     <td data-label="Money out" className="p-3 text-right text-danger">{row.withdrawals ? money(row.withdrawals) : '—'}</td>
                     <td data-label="Money in" className="p-3 text-right text-success">{row.deposits ? money(row.deposits) : '—'}</td>

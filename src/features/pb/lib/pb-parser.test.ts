@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { hasColumnBands } from './pb-page-detection';
 import { readStatement } from './pb-review';
+import { checkStatements } from './pb-checks';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {
+  reconcileDirections,
   countPdfDateOccurrences,
   parsePdfOcrPage,
   parsePdfPageItems,
@@ -36,17 +39,19 @@ function createSyntheticStatementPdf(): Uint8Array {
   return statementPdf(cells);
 }
 
-function statementPdf(cells: { x: number; y: number; text: string }[], pages = 1) {
-  const commands = cells
+type Cell = { x: number; y: number; text: string };
+
+function statementPdf(cells: Cell[], pages = 1, perPage?: Cell[][]) {
+  const streams = (perPage ?? [cells]).map(entries => entries
     .map(({ x, y, text }) => `BT /F1 9 Tf 1 0 0 1 ${x} ${y} Tm (${text}) Tj ET`)
-    .join('\n');
-  const kids = Array.from({ length: pages }, (_, i) => (i + 5) + ' 0 R');
+    .join('\n'));
+  const kids = Array.from({ length: pages }, (_, i) => (i + 4 + streams.length) + ' 0 R');
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     `<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${pages} >>`,
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
-    `<< /Length ${Buffer.byteLength(commands, 'ascii')} >>\nstream\n${commands}\nendstream`,
-    ...kids.map(() => '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 1000 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>'),
+    ...streams.map(commands => `<< /Length ${Buffer.byteLength(commands, 'ascii')} >>\nstream\n${commands}\nendstream`),
+    ...kids.map((_, i) => `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 1000 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ${perPage ? 4 + i : 4} 0 R >>`),
   ];
   let pdf = '%PDF-1.4\n';
   const offsets = [0];
@@ -74,6 +79,55 @@ vi.mock('./pb-scanner', () => ({ startScanner: async () => ({ scan, close: vi.fn
 afterEach(() => {
   vi.unstubAllGlobals();
   scan.mockReset();
+});
+
+it.each(['auto', 'tesseract'] as const)('limits %s OCR to table and continuation pages', async mode => {
+  const pages = [
+    ['Date Description Debit Credit Balance', '01/11/2026 Cafe DR 5.00 95.00'],
+    ['02/11/2026 Refund CR 5.00 100.00'],
+    ['Period: 01 Nov 2026 - 30 Nov 2026', 'Account Summary', 'Opening balance 100.00'],
+    ['01/12/2026 Page 4 of 5', 'Terms and conditions'],
+    ['01 Nov 2026 - 30 Nov 2026', 'Important information'],
+  ].map(lines => lines.map((text, i) => ({ x: 25, y: 700 - i * 20, text })));
+  const file = new File([statementPdf([], pages.length, pages)], 'mixed.pdf');
+  const fetch = vi.fn().mockRejectedValue(new Error('offline'));
+  vi.stubGlobal('fetch', fetch);
+  scan.mockImplementation((page: { pageNumber: number }) =>
+    parsePdfStatementText(pages[page.pageNumber - 1]!.at(-1)!.text, file.name));
+  const result = await readStatement(file, () => {}, { devOcr: { mode, force: true } });
+  if (mode === 'auto') {
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(fetch.mock.calls[0]![1].body.get('page_range')).toBe('1,2');
+  } else expect(fetch).not.toHaveBeenCalled();
+  expect(scan.mock.calls.map(([page]) => page.pageNumber)).toEqual([1, 2]);
+  expect(result.pageCount).toBe(5);
+  expect(result.emptyPages).toEqual([]);
+  expect(result.rows.map(row => row.drCr)).toEqual(['DR', 'CR']);
+});
+
+it('does not retry a scanned summary returned by Docker as a browser OCR job', async () => {
+  const file = new File([statementPdf([])], 'summary.pdf');
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({
+    pages: [{ page_number: 1, text: '01 Nov 2026 - 30 Nov 2026\nBalance summary', blocks: [] }], renderDpi: 200,
+  })));
+  const result = await readStatement(file, () => {}, { devOcr: { mode: 'auto', force: true } });
+  expect(scan).not.toHaveBeenCalled();
+  expect(result.rows).toEqual([]);
+});
+
+it('separates a scanned table preview from a paragraph without recognizing words', () => {
+  const data = new Uint8ClampedArray(200 * 80 * 4).fill(255);
+  const image = { width: 200, height: 80, data } as ImageData;
+  for (const top of [10, 30, 50]) {
+    for (let y = top; y < top + 5; y++) {
+      for (const x of [10, 60, 160]) data.fill(0, (y * 200 + x) * 4, (y * 200 + x + 25) * 4);
+    }
+  }
+  expect(hasColumnBands(image)).toBe(true);
+  for (const top of [10, 30, 50]) {
+    for (let y = top; y < top + 5; y++) data.fill(0, (y * 200 + 10) * 4, (y * 200 + 160) * 4);
+  }
+  expect(hasColumnBands(image)).toBe(false);
 });
 
 it('uses one Docker job per PDF and falls back only for unmapped pages', async () => {
@@ -110,7 +164,9 @@ it('never submits a scanned PDF without the dev configuration', async () => {
   expect(fetch).not.toHaveBeenCalled();
   expect(scan).toHaveBeenCalledTimes(2);
   expect(result).toMatchObject({ pageCount: 2, emptyPages: [1, 2], sources: undefined });
-  expect(progress.mock.calls.every(([, , provider]) => !provider)).toBe(true);
+  expect(progress.mock.calls.map(([, , stage]) => stage)).toEqual([
+    'checking', 'checking', 'processing', 'processing', 'finalizing',
+  ]);
 });
 
 function sampleFile(pages: number) {
@@ -352,6 +408,76 @@ describe('parsePdfStatementText', () => {
   });
 });
 
+describe('unbranded statement columns', () => {
+  function line(y: number, cells: [number, string, number?][]) {
+    return cells.map(([x, text, width]) => ({
+      text, bounding_box: { x, y, width: width ?? text.length * 5, height: 9 },
+    }));
+  }
+
+  function parse(blocks: ReturnType<typeof line>) {
+    return parsePdfOcrPage(blocks, blocks.map(b => b.text).join('\n'), 'sample.pdf', 1, '', 72);
+  }
+
+  it.each([
+    ['Chq/Ref.', 'No.', 'Withdrawal (Dr.)', 'Deposit (Cr.)'],
+    ['Reference', 'Number', 'Money Out', 'Money In'],
+    ['UTR', 'No.', 'Debit Amount', 'Credit Amount'],
+  ])('isolates %s and wrapped references, serials and description continuations', (ref, no, debit, credit) => {
+    const rows = parse([
+      ...line(10, [[50, 'Date'], [130, 'Description'], [310, ref], [366, no],
+        [410, debit], [520, credit], [630, 'Balance']]),
+      ...line(28, [[130, 'Opening Balance'], [650, '500.00']]),
+      ...line(50, [[10, '10'], [50, '01'], [66, 'Nov'], [90, '2026'], [130, 'UPI/Shop42/123456'],
+        [310, 'REF-123456789012'], [575, '100.00'], [650, '600.00']]),
+      ...line(62, [[130, 'invoice 234'], [310, 'AB45']]),
+      ...line(84, [[10, '11'], [50, '02 Nov 2026'], [130, 'Payment'], [310, '000123456789'],
+        [468, '25.15'], [650, '574.85']]),
+    ]);
+    expect(rows).toMatchObject([
+      { date: '2026-11-01', particulars: 'UPI/Shop42/123456 invoice 234', chequeNo: 'REF-123456789012AB45',
+        drCr: 'CR', deposits: 100, withdrawals: 0, openingBalance: 500, balance: 600 },
+      { date: '2026-11-02', chequeNo: '000123456789', drCr: 'DR', withdrawals: 25.15, deposits: 0, balance: 574.85 },
+    ]);
+    const review = rows.map(row => ({ ...row, category: 'Other', fileId: 1 }));
+    expect(checkStatements(review).size).toBe(0);
+    review[0]!.openingBalance = 499;
+    expect(checkStatements(review).get(review[0]!)).toContain('Check movement against opening balance');
+  });
+
+  it('uses column labels rather than order and accepts Indian digit grouping', () => {
+    const rows = parse([
+      ...line(10, [[20, 'Date'], [120, 'Details'], [300, 'Credit'], [420, 'Debit'], [540, 'Running Balance']]),
+      ...line(30, [[20, '01-01-2026'], [120, 'Transfer 778'], [280, '1,23,456.78', 85], [555, '1,23,456.78']]),
+    ]);
+    expect(rows[0]).toMatchObject({ particulars: 'Transfer 778', drCr: 'CR', deposits: 123456.78, withdrawals: 0 });
+  });
+
+  it('infers a single amount from the opening balance without a direction marker', () => {
+    const rows = parse([
+      ...line(10, [[20, 'Posting Date'], [120, 'Details'], [300, 'Amount'], [420, 'Balance']]),
+      ...line(30, [[120, 'Opening balance'], [420, '100.00']]),
+      ...line(50, [[20, '02/11/2026'], [120, 'Transfer'], [300, '22.00'], [420, '122.00']]),
+    ]);
+    reconcileDirections(rows);
+    expect(rows[0]).toMatchObject({ drCr: 'CR', deposits: 22, withdrawals: 0 });
+  });
+
+  it.each(['012345678912', '12345 50.00', 'ABC-100 50.00', '50.00 25.00'])(
+    'holds ambiguous money cells out of totals (%s)', (value) => {
+      const rows = parse([
+        ...line(10, [[20, 'Date'], [120, 'Details'], [300, 'Debit'], [420, 'Credit'], [540, 'Balance']]),
+        ...line(30, [[20, '01-01-2026'], [120, 'Purchase'], [300, value], [540, '150.00']]),
+      ]);
+      expect(rows[0]).toMatchObject({ ambiguousAmount: true, amount: 0, deposits: 0, withdrawals: 0 });
+    });
+
+  it('retains digits inside text-only descriptions', () => {
+    const [row] = parsePdfStatementText('01/01/2026 UPI/SHOP42/234567890123 Invoice 12 DR 100.00 900.00', 'x');
+    expect(row).toMatchObject({ particulars: 'UPI/SHOP42/234567890123 Invoice 12', withdrawals: 100, balance: 900 });
+  });
+});
+
 describe('bank statement layouts', () => {
   const layouts = [
     ['HDFC Bank', ['Date', 'Narration', 'Chq./Ref.No.', 'Value Dt', 'Withdrawal Amt.', 'Deposit Amt.', 'Closing Balance']],
@@ -421,4 +547,44 @@ it('keeps unknown layouts on the general parser even if a merchant contains a ba
   const rows = parsePdfPageItems(items, 'unknown.pdf', 1, '');
   expect(rows[0]?.layout).toBeUndefined();
   expect(rows[0]).toMatchObject({ bankName: '', drCr: 'DR', deposits: 0, withdrawals: 120, balance: 880 });
+});
+
+it('filters dated footer counters and repeated statement periods before mapping OCR', () => {
+  const text = [
+    '01-Nov-2026 - 30-Nov-2026',
+    '01 Dec 2026, 10:25 Page1 of 5',
+    '01 Dec 2026, 10:25 Page 2 of 5',
+    '01 Dec 2026, 10:25 Pagel of 5',
+    '01-Nov-2026 UPI/SHOP 25.00 100.00',
+  ].join('\n');
+  expect(countPdfDateOccurrences(text)).toBe(1);
+  expect(parsePdfOcrPage([], text, 'sample.pdf', 1, '', 200)).toHaveLength(1);
+});
+
+it.each([true, false])('uses exact balance movements across pages, reverse=%s', reverse => {
+  const rows = [
+    ...parsePdfStatementText('01-Nov-2026 Purchase DR 50.00 900.00', 'x'),
+    ...parsePdfStatementText('02-Nov-2026 NEFT 10.25 910.25\n03-Nov-2026 SHOP 5.00 905.25\n04-Nov-2026 Other 13.00 945.00', 'x'),
+  ];
+  rows.forEach((row, i) => { row.sourcePage = i ? 2 : 1; });
+  reconcileDirections(reverse ? [...rows].reverse() : rows);
+  expect(rows[1]).toMatchObject({ drCr: 'CR', deposits: 10.25, withdrawals: 0 });
+  expect(rows[2]).toMatchObject({ drCr: 'DR', deposits: 0, withdrawals: 5 });
+  expect(rows[1]?.directionUncertain).toBeUndefined();
+  expect(rows[3]?.directionUncertain).toBe(true);
+});
+
+it('reconstructs Tesseract word boxes without headings and drops a dated page counter', () => {
+  const lines = [
+    '01-Nov-2026 - 30-Nov-2026',
+    '01/11/2026 SHOP DR 50.00 950.00',
+    '02/11/2026 NEFT 25.00 975.00',
+    '01/12/2026 Page 1 of 5',
+  ];
+  const blocks = lines.flatMap((line, y) => line.split(' ').map((text, x) => ({
+    text, bounding_box: { x: x * 120, y: y * 60, width: 90, height: 20 },
+  })));
+  const rows = parsePdfOcrPage(blocks, blocks.map(b => b.text).join('\n'), 'x', 1, '', 200);
+  reconcileDirections(rows);
+  expect(rows.map(row => [row.drCr, row.amount])).toEqual([['DR', 50], ['CR', 25]]);
 });

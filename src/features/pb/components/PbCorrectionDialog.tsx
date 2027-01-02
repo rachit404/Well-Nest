@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
-import { TextInput } from '@/components/ui/form-controls';
+import { SelectInput, TextInput } from '@/components/ui/form-controls';
 import { correctRow, type LocalRow } from '../lib/pb-checks';
 
 export function PbCorrectionDialog({ row, onSave, onClose }: {
@@ -23,9 +23,9 @@ export function PbCorrectionDialog({ row, onSave, onClose }: {
         <label>Cheque / reference<TextInput name="reference" maxLength={40} defaultValue={row.chequeNo} /></label>
         <div className="grid grid-cols-2 gap-3">
           <label>Direction
-            <select name="direction" defaultValue={row.drCr} className="h-9 w-full rounded-md border border-border bg-surface px-2">
+            <SelectInput name="direction" defaultValue={row.drCr} className="h-9 w-full rounded-md border border-border bg-surface px-2">
               <option value="DR">Money out</option><option value="CR">Money in</option>
-            </select>
+            </SelectInput>
           </label>
           <label>Amount<TextInput name="amount" type="number" required min="0.01" step="0.01" defaultValue={row.amount} /></label>
         </div>

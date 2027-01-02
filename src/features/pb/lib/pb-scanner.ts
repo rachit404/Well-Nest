@@ -1,7 +1,7 @@
 import type { StatementContext } from './pb-templates';
 import type { PDFPageProxy } from 'pdfjs-dist';
 import { createWorker, OEM } from 'tesseract.js';
-import { getPdfOcrColumnLayout, parsePdfOcrPage } from './pb-parser';
+import { getPdfOcrColumnLayout, hasOcrTransactions, parsePdfOcrPage } from './pb-parser';
 
 export async function startScanner(signal: AbortSignal, context: StatementContext) {
   signal.throwIfAborted();
@@ -50,6 +50,7 @@ export async function startScanner(signal: AbortSignal, context: StatementContex
             text, bounding_box: { x: bbox.x0, y: bbox.y0, width: bbox.x1 - bbox.x0, height: bbox.y1 - bbox.y0 },
           })))));
         const dpi = 72 * scale;
+        if (!hasOcrTransactions(blocks, result.text, dpi)) return [];
         layout = getPdfOcrColumnLayout(blocks, dpi) ?? layout;
         return parsePdfOcrPage(blocks, result.text, name, page.pageNumber, '', dpi, layout, context);
       } finally {

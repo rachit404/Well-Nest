@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Save } from 'lucide-react';
+import { SelectInput } from '@/components/ui/form-controls';
 import { Button } from '@/components/ui/button';
 import { PbAccountDialog } from './PbAccountDialog';
 import type { LocalRow } from '../lib/pb-checks';
@@ -88,11 +89,13 @@ export function PbReviewFooter({ accounts, accountId, onAccountChange, rows, bat
           <p className="text-sm font-semibold">{rows.length} to save · {matches} matching · {issues} to review</p>
           <p className="text-muted-foreground">Saves all included rows across filters and pages to your account.</p>
         </div>
-        {accounts.length > 0 && <select aria-label="Save to account" className="h-9 max-w-full rounded-md border border-border bg-surface px-2 text-sm"
-          value={account?.id ?? ''} disabled={saving} onChange={event => onAccountChange(event.target.value)}>
-          <option value="" disabled>Choose account</option>
-          {accounts.map(item => <option key={item.id} value={item.id}>{item.accountName} · {item.bankName}{item.accountNumber && ' •' + item.accountNumber.slice(-4)}</option>)}
-        </select>}
+        {accounts.length > 0 && <div className="w-full min-w-0 sm:w-64">
+          <SelectInput placement="above" aria-label="Save to account"
+            value={account?.id ?? ''} disabled={saving} onChange={event => onAccountChange(event.target.value)}>
+            <option value="" disabled>Choose account</option>
+            {accounts.map(item => <option key={item.id} value={item.id}>{item.accountName} · {item.bankName}{item.accountNumber && ' •' + item.accountNumber.slice(-4)}</option>)}
+          </SelectInput>
+        </div>}
         {!saving && <PbAccountDialog triggerSize="md" onCreated={onAccountChange} />}
         <Button disabled={!ready || saving} data-activity="review.save" onClick={save}><Save size={16} />{saving ? 'Saving…' : 'Save'}</Button>
       </div>

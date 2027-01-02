@@ -48,8 +48,14 @@ export function checkStatements(rows: LocalRow[], matches = findMatches(rows, []
     if (row.excluded) continue;
     if (!row.particulars.trim() || row.particulars.trim().length > 240) flag(row, 'Enter a description of up to 240 characters');
     if (row.chequeNo.trim().length > 40) flag(row, 'Shorten the reference to 40 characters or fewer');
+    if (row.directionUncertain) flag(row, 'Confirm debit or credit');
     if (row.missingBalance) flag(row, 'Missing balance');
-    if (!paise(row.amount)) flag(row, 'Missing amount');
+    if (row.ambiguousAmount) flag(row, 'Check amount and reference columns');
+    else if (!paise(row.amount)) flag(row, 'Missing amount');
+    if (row.openingBalance !== undefined && !row.missingBalance && row.amount &&
+        paise(row.balance) !== paise(row.openingBalance) + paise(row.deposits) - paise(row.withdrawals)) {
+      flag(row, 'Check movement against opening balance');
+    }
     if (row.deposits && row.withdrawals) flag(row, 'Both debit and credit');
     const flow = row.drCr === 'CR' ? row.deposits : row.withdrawals;
     if (paise(flow) !== paise(row.amount)) flag(row, 'Amount and direction disagree');
@@ -90,7 +96,7 @@ export function correctRow(row: LocalRow, date: string, particulars: string, drC
     ...row, date, particulars, drCr, amount,
     deposits: drCr === 'CR' ? amount : 0,
     withdrawals: drCr === 'DR' ? amount : 0,
-    balance: balance ?? 0, missingBalance: balance === null,
+    directionUncertain: false, ambiguousAmount: false, balance: balance ?? 0, missingBalance: balance === null,
     netAmount: amount === row.amount ? row.netAmount : Math.max(0, paise(amount) - paise(row.tds)) / 100,
   };
 }

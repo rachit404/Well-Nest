@@ -249,13 +249,13 @@ export function PbEntryTable({ entries, accounts, deletedAccounts, selectedAccou
         <div className="pb-transactions pb-saved overflow-x-auto rounded-xl border border-border bg-surface">
           <div className="mb-2 flex items-center justify-between gap-2 text-xs sm:hidden">
             <label htmlFor="pb-sort">Sort saved entries</label>
-            <select id="pb-sort" className="h-8 rounded-md border border-border bg-surface px-2" value={sortKey ?? ''}
+            <SelectInput id="pb-sort" className="h-8! px-2! text-xs!" value={sortKey ?? ''}
               onChange={event => sortBy(event.target.value as SortKey)}>
               <option value="" disabled>Choose column</option>
               {Object.entries({ date: 'Date', chequeNo: 'Cheque', bankName: 'Bank', particulars: 'Description',
                 withdrawals: 'Money out', deposits: 'Money in', drCr: 'Direction', balance: 'Balance',
                 amount: 'Amount', tds: 'TDS', netAmount: 'Net amount' }).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
-            </select>
+            </SelectInput>
             <Button size="sm" className="h-8!" variant="secondary" disabled={!sortKey} onClick={() => sortKey && sortBy(sortKey)}>
               {sortDirection === 'asc' ? 'Ascending' : 'Descending'}
             </Button>
@@ -290,7 +290,7 @@ export function PbEntryTable({ entries, accounts, deletedAccounts, selectedAccou
                   </td>
                   <td data-label="Cheque / reference" className="px-3 py-2.5">{entry.chequeNo || '—'}</td>
                   <td data-label="Bank" className="px-3 py-2.5">{entry.bankName || '—'}</td>
-                  <td data-wide="" data-description="" className="max-w-64 truncate px-3 py-2.5" title={entry.particulars}>{entry.particulars || '—'}</td>
+                  <td data-wide="" data-description="" className="max-w-64 whitespace-normal px-3 py-2.5 [overflow-wrap:anywhere]" title={entry.particulars}>{entry.particulars || '—'}</td>
                   <td data-label="Money out" className={`whitespace-nowrap px-3 py-2.5 tabular-nums ${entry.withdrawals > 0 ? 'text-danger' : 'text-muted-foreground'}`}>{formatStatementAmount(entry.withdrawals)}</td>
                   <td data-label="Money in" className={`whitespace-nowrap px-3 py-2.5 tabular-nums ${entry.deposits > 0 ? 'text-success' : 'text-muted-foreground'}`}>{formatStatementAmount(entry.deposits)}</td>
                   <td data-label="Direction" className="px-3 py-2.5">{entry.drCr}</td>

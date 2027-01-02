@@ -1,6 +1,6 @@
 'use client';
 
-import { Children, forwardRef, isValidElement, useEffect, useId, useRef, useState, type ComponentProps, type ReactElement } from 'react';
+import { Children, forwardRef, isValidElement, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type ReactElement } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { cx } from '@/lib/utils/cx';
 
@@ -11,12 +11,13 @@ export function TextInput({ className, ...props }: ComponentProps<'input'>) {
   return <input className={cx(controlBase, 'h-9', className)} {...props} />;
 }
 
-type SelectInputProps = ComponentProps<'select'>;
+type SelectInputProps = ComponentProps<'select'> & { placement?: 'above' | 'below' };
 
 export const SelectInput = forwardRef<HTMLSelectElement, SelectInputProps>(function SelectInput(
   {
     className,
     children,
+    placement = 'below',
     id,
     name,
     value,
@@ -38,6 +39,7 @@ export const SelectInput = forwardRef<HTMLSelectElement, SelectInputProps>(funct
   const listboxId = `${generatedId}-options`;
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const selectRef = useRef<HTMLSelectElement>(null);
   const isControlled = value !== undefined;
   const [uncontrolledValue, setUncontrolledValue] = useState(String(defaultValue ?? ''));
@@ -79,6 +81,41 @@ export const SelectInput = forwardRef<HTMLSelectElement, SelectInputProps>(funct
     document.addEventListener('pointerdown', closeOnOutsideClick);
     return () => document.removeEventListener('pointerdown', closeOnOutsideClick);
   }, [isOpen]);
+
+  // Keep the menu inside its form/dialog, above scrollable tables and sticky footers.
+  useLayoutEffect(() => {
+    const menu = listRef.current;
+    const trigger = buttonRef.current;
+    if (!isOpen || !menu || !trigger || !menu.showPopover) return;
+    menu.popover = 'manual';
+    menu.showPopover();
+    const position = () => {
+      const rect = trigger.getBoundingClientRect();
+      const above = rect.top - 12;
+      const below = window.innerHeight - rect.bottom - 12;
+      const up = placement === 'above' ? above >= 120 || above > below : below < 160 && above > below;
+      const width = Math.min(Math.max(rect.width, 150), window.innerWidth - 16);
+      Object.assign(menu.style, {
+        position: 'fixed', inset: 'auto', margin: '0', width: width + 'px',
+        left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)) + 'px',
+        maxHeight: Math.max(0, Math.min(240, up ? above : below)) + 'px',
+        top: up ? 'auto' : rect.bottom + 4 + 'px',
+        bottom: up ? window.innerHeight - rect.top + 4 + 'px' : 'auto',
+      });
+    };
+    position();
+    window.addEventListener('resize', position);
+    window.addEventListener('scroll', position, true);
+    return () => {
+      window.removeEventListener('resize', position);
+      window.removeEventListener('scroll', position, true);
+      if (menu.matches(':popover-open')) menu.hidePopover();
+    };
+  }, [isOpen, placement]);
+
+  useLayoutEffect(() => {
+    if (isOpen) listRef.current?.children[activeIndex]?.scrollIntoView({ block: 'nearest' });
+  }, [activeIndex, isOpen]);
 
   const selectOption = (index: number) => {
     const option = options[index];
@@ -131,28 +168,6 @@ export const SelectInput = forwardRef<HTMLSelectElement, SelectInputProps>(funct
 
   return (
     <div ref={rootRef} className="relative min-w-0">
-      <select
-        ref={setSelectRef}
-        name={name}
-        value={selectedValue}
-        disabled={disabled}
-        required={required}
-        onChange={handleSelectChange}
-        onBlur={onBlur}
-        onInvalid={(event) => {
-          event.preventDefault();
-          onInvalid?.(event);
-          buttonRef.current?.focus();
-          setIsOpen(true);
-        }}
-        tabIndex={-1}
-        aria-hidden="true"
-        role="presentation"
-        className="sr-only"
-        {...selectProps}
-      >
-        {children}
-      </select>
       <button
         ref={buttonRef}
         id={id}
@@ -195,12 +210,40 @@ export const SelectInput = forwardRef<HTMLSelectElement, SelectInputProps>(funct
         </span>
         <ChevronDown aria-hidden="true" className={cx('size-4 shrink-0 text-muted-foreground transition-transform', isOpen && 'rotate-180')} />
       </button>
+      {/* Keep the button first so an enclosing label targets the custom control. */}
+      <select
+        ref={setSelectRef}
+        name={name}
+        value={selectedValue}
+        disabled={disabled}
+        required={required}
+        onChange={handleSelectChange}
+        onBlur={onBlur}
+        onInvalid={(event) => {
+          event.preventDefault();
+          onInvalid?.(event);
+          buttonRef.current?.focus();
+          setIsOpen(true);
+        }}
+        tabIndex={-1}
+        aria-hidden="true"
+        role="presentation"
+        {...selectProps}
+        hidden
+        inert
+        onClick={event => event.preventDefault()}
+      >
+        {children}
+      </select>
       {isOpen ? (
         <div
+          ref={listRef}
           id={listboxId}
           role="listbox"
+          onClick={event => event.preventDefault()}
           aria-label={ariaLabel}
-          className="absolute z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-md border border-border bg-surface p-1 shadow-lg"
+          className={cx('absolute z-50 max-h-[min(15rem,35dvh)] w-full overflow-y-auto rounded-md border border-border bg-surface p-1 shadow-lg',
+            placement === 'above' ? 'bottom-full mb-1' : 'top-full mt-1')}
         >
           {options.map((option, index) => {
             const optionValue = String(option.props.value ?? '');

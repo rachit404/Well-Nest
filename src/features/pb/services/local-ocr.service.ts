@@ -1,7 +1,7 @@
 import { dependency } from '@/lib/logging/server';
 import 'server-only';
 import { z } from 'zod';
-import { getLocalOcrServiceUrl } from '@/lib/config/env';
+import { getLocalOcrServiceUrl, getServerEnv } from '@/lib/config/env';
 
 function ocrFetch(url: string | URL, init: RequestInit) {
   return dependency('ocr', () => fetch(url, init));
@@ -28,16 +28,21 @@ const pageSchema = z.object({
 const resultSchema = z.object({
   status: z.literal('COMPLETED'),
   processing: z.object({
+    engine: z.string(),
+    model: z.string().nullable(),
     render_dpi: z.number().positive().nullable().optional(),
   }).optional(),
   pages: z.array(pageSchema),
 });
 const engineListSchema = z.object({
-  engines: z.array(z.object({
+  models: z.array(z.object({
+    model_version: z.string(),
     engine_id: z.string(),
     available: z.boolean(),
   })),
 });
+
+const modelVersions = { tesseract: 'Tesseract 5.5.0', rapidocr: 'PP-OCRv4 ONNX' } as const;
 
 export type LocalOcrPage = z.infer<typeof pageSchema>;
 
@@ -148,10 +153,12 @@ export async function recognizePdfWithLocalOcr(
   fileName: string,
   bytes: ArrayBuffer,
   signal?: AbortSignal,
+  password?: string,
+  pageNumbers?: number[],
 ): Promise<{ pages: LocalOcrPage[]; renderDpi: number }> {
   const baseUrl = getServiceBaseUrl();
   const enginesResponse = await fetchService(
-    getEndpoint(baseUrl, 'v1/engines'),
+    getEndpoint(baseUrl, 'v1/models'),
     { method: 'GET', signal },
     'The local OCR service is not responding. Start it on 127.0.0.1:8000 and try again.',
   );
@@ -164,25 +171,28 @@ export async function recognizePdfWithLocalOcr(
   if (!engineList.success) {
     throw new LocalOcrProcessingError('The local OCR service returned an invalid engine list.');
   }
-  const engine = ['rapidocr', 'tesseract'].find((engineId) =>
-    engineList.data.engines.some((candidate) => candidate.engine_id === engineId && candidate.available),
-  );
-  if (!engine) {
-    throw new LocalOcrUnavailableError(
-      'The local OCR service is running, but no OCR engine is ready. Add the local OCR model files, then try again.',
-    );
+  const env = getServerEnv();
+  const engine = env.PB_OCR_MODEL;
+  const version = modelVersions[engine];
+  if (!engineList.data.models.some(model => model.engine_id === engine && model.available && model.model_version === version)) {
+    throw new LocalOcrUnavailableError('The configured OCR model is unavailable. Check the installed version.');
   }
 
   const form = new FormData();
   form.set('file', new Blob([bytes], { type: 'application/pdf' }), fileName);
-  form.set('engine', engine);
+  if (password) form.set('password', password);
+  if (pageNumbers) form.set('page_range', pageNumbers.join(','));
+  if (env.NODE_ENV === 'development' && env.DEV_MODE === 'true' && env.PB_OCR_RAW_LOG === 'true') {
+    form.set('raw_log', 'true');
+  }
+  form.set('model_version', version);
   form.set('language', engine === 'rapidocr' ? 'en' : 'eng');
   form.set('output_format', 'json');
 
   signal?.throwIfAborted();
   // Finish submission to obtain the job ID even if the client cancels during upload.
   const submitResponse = await fetchService(
-    getEndpoint(baseUrl, 'v1/ocr'),
+    getEndpoint(baseUrl, 'v1/models/' + engine + '/ocr'),
     { method: 'POST', body: form },
     'The local OCR service is not responding. Start it on 127.0.0.1:8000 and try again.',
   );
@@ -245,8 +255,13 @@ export async function recognizePdfWithLocalOcr(
           throw new LocalOcrProcessingError('The local OCR service returned an invalid result.');
         }
 
+        const processing = result.data.processing;
+        if (!processing || (processing.engine !== engine || processing.model !== version) &&
+            (processing.engine !== 'native' || result.data.pages.some(page => page.text.trim()))) {
+          throw new LocalOcrProcessingError('The OCR response did not match the requested model.');
+        }
         return {
-          pages: result.data.pages,
+          pages: result.data.pages.filter(page => !pageNumbers || pageNumbers.includes(page.page_number)),
           renderDpi: result.data.processing?.render_dpi ?? 200,
         };
       }

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/config/env', () => ({
+  getServerEnv: () => ({ PB_OCR_MODEL: 'tesseract' }),
   getLocalOcrServiceUrl: () => 'http://127.0.0.1:8000',
 }));
 
@@ -30,12 +31,12 @@ afterEach(() => {
 describe('recognizePdfWithLocalOcr', () => {
   it('submits the PDF, retrieves completed page blocks, and deletes the OCR job', async () => {
     const fetchMock = installFetchMock([
-      jsonResponse({ engines: [{ engine_id: 'rapidocr', available: true }] }),
+      jsonResponse({ models: [{ engine_id: 'tesseract', model_version: 'Tesseract 5.5.0', available: true }] }),
       jsonResponse({ job_id: jobId, status: 'QUEUED' }, 202),
       jsonResponse({ job_id: jobId, status: 'COMPLETED' }),
       jsonResponse({
         status: 'COMPLETED',
-        processing: { render_dpi: 200 },
+        processing: { engine: 'tesseract', model: 'Tesseract 5.5.0', render_dpi: 200 },
         pages: [{
           page_number: 1,
           text: '2025-03-14',
@@ -59,18 +60,19 @@ describe('recognizePdfWithLocalOcr', () => {
       }],
     });
     expect(fetchMock).toHaveBeenCalledTimes(5);
+    expect(fetchMock.mock.calls[1]?.[0]).toBe('http://127.0.0.1:8000/v1/models/tesseract/ocr');
     const submitInit = fetchMock.mock.calls[1]?.[1];
     expect(submitInit?.method).toBe('POST');
     expect(submitInit?.body).toBeInstanceOf(FormData);
     if (!(submitInit?.body instanceof FormData)) throw new Error('Expected OCR upload FormData.');
     expect(submitInit.body.get('file')).toBeInstanceOf(File);
-    expect(submitInit.body.get('engine')).toBe('rapidocr');
+    expect(submitInit.body.get('model_version')).toBe('Tesseract 5.5.0');
     expect(fetchMock.mock.calls[4]?.[1]?.method).toBe('DELETE');
   });
 
   it('deletes the OCR job even when OCR processing fails', async () => {
     const fetchMock = installFetchMock([
-      jsonResponse({ engines: [{ engine_id: 'rapidocr', available: true }] }),
+      jsonResponse({ models: [{ engine_id: 'tesseract', model_version: 'Tesseract 5.5.0', available: true }] }),
       jsonResponse({ job_id: jobId, status: 'QUEUED' }, 202),
       jsonResponse({ job_id: jobId, status: 'FAILED' }),
       new Response(null, { status: 204 }),
@@ -83,30 +85,30 @@ describe('recognizePdfWithLocalOcr', () => {
     expect(fetchMock.mock.calls[3]?.[1]?.method).toBe('DELETE');
   });
 
-  it('does not upload a document when no local OCR engine is ready', async () => {
+  it('does not upload a document when only a different Tesseract version is ready', async () => {
     const fetchMock = installFetchMock([
-      jsonResponse({ engines: [
-        { engine_id: 'rapidocr', available: false },
-        { engine_id: 'tesseract', available: false },
+      jsonResponse({ models: [
+        { engine_id: 'rapidocr', model_version: 'PP-OCRv4 ONNX', available: true },
+        { engine_id: 'tesseract', model_version: 'Tesseract 5.4.0', available: true },
       ] }),
     ]);
 
     await expect(
       recognizePdfWithLocalOcr('statement.pdf', new Uint8Array([37, 80, 68, 70]).buffer),
-    ).rejects.toThrow('no OCR engine is ready');
+    ).rejects.toThrow('The configured OCR model is unavailable');
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock.mock.calls[0]?.[0]).toBe('http://127.0.0.1:8000/v1/engines');
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('http://127.0.0.1:8000/v1/models');
   });
 
-  it('uses Tesseract when RapidOCR is unavailable but Tesseract is ready', async () => {
+  it('pins Tesseract even when RapidOCR is also available', async () => {
     const fetchMock = installFetchMock([
-      jsonResponse({ engines: [
-        { engine_id: 'rapidocr', available: false },
-        { engine_id: 'tesseract', available: true },
+      jsonResponse({ models: [
+        { engine_id: 'rapidocr', model_version: 'PP-OCRv4 ONNX', available: true },
+        { engine_id: 'tesseract', model_version: 'Tesseract 5.5.0', available: true },
       ] }),
       jsonResponse({ job_id: jobId, status: 'QUEUED' }, 202),
       jsonResponse({ job_id: jobId, status: 'COMPLETED' }),
-      jsonResponse({ status: 'COMPLETED', pages: [] }),
+      jsonResponse({ status: 'COMPLETED', processing: { engine: 'tesseract', model: 'Tesseract 5.5.0' }, pages: [] }),
       new Response(null, { status: 204 }),
     ]);
 
@@ -115,7 +117,8 @@ describe('recognizePdfWithLocalOcr', () => {
     const submitInit = fetchMock.mock.calls[1]?.[1];
     expect(submitInit?.body).toBeInstanceOf(FormData);
     if (!(submitInit?.body instanceof FormData)) throw new Error('Expected OCR upload FormData.');
-    expect(submitInit.body.get('engine')).toBe('tesseract');
+    expect(submitInit.body.get('model_version')).toBe('Tesseract 5.5.0');
+    expect(fetchMock.mock.calls[1]?.[0]).toBe('http://127.0.0.1:8000/v1/models/tesseract/ocr');
     expect(submitInit.body.get('language')).toBe('eng');
   });
 });

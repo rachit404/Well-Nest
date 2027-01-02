@@ -29,6 +29,8 @@ const serverEnvSchema = z.object({
   APP_URL: z.preprocess(blankToUndefined, z.url().optional()),
   OCR_SERVICE_URL: optionalLocalOcrUrl,
   DEV_MODE: z.enum(['true', 'false']).default('false'),
+  PB_OCR_RAW_LOG: z.enum(['true', 'false']).default('false'),
+  PB_OCR_MODEL: z.enum(['tesseract', 'rapidocr']).default('tesseract'),
   PB_OCR_MODE: z.enum(['auto', 'service', 'tesseract']).default('auto'),
   PB_OCR_FORCE: z.enum(['true', 'false']).default('false'),
   MONGODB_URI: z.preprocess(

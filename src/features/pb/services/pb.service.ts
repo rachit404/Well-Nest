@@ -12,6 +12,9 @@ import { pbRepository } from '@/features/pb/repositories/pb.repository';
 import {
   countPdfDateOccurrences,
   getPdfOcrColumnLayout,
+  hasOcrTransactions,
+  hasTransactionTable,
+  reconcileDirections,
   parsePdfOcrPage,
   parsePdfPageItems,
 } from '@/features/pb/lib/pb-parser';
@@ -134,6 +137,7 @@ export async function importPbPdf(userId: string, accountId: string, fileName: s
   const loadingTask = pdfjs.getDocument({ data: new Uint8Array(bytes.slice(0)), useWorkerFetch: false });
   const document = await loadingTask.promise;
   const nativeRowsByPage = new Map<number, ReturnType<typeof parsePdfPageItems>>();
+  const nativeContext = {};
   const dateOccurrencesByPage = new Map<number, number>();
   let shouldRunOcr = false;
   const pageCount = document.numPages;
@@ -147,7 +151,8 @@ export async function importPbPdf(userId: string, accountId: string, fileName: s
         return [{ str: item.str, transform: item.transform, width: item.width }];
       });
       const pageText = textItems.map((item) => item.str).join(' ');
-      const rows = parsePdfPageItems(textItems, fileName, pageNumber, account.bankName);
+      if (textItems.length && !hasTransactionTable(textItems)) continue;
+      const rows = parsePdfPageItems(textItems, fileName, pageNumber, account.bankName, nativeContext);
       nativeRowsByPage.set(pageNumber, rows);
       const dateOccurrences = countPdfDateOccurrences(pageText);
       dateOccurrencesByPage.set(pageNumber, dateOccurrences);
@@ -165,12 +170,14 @@ export async function importPbPdf(userId: string, accountId: string, fileName: s
   const ocrHeaderColumnsByPage = new Map<number, number>();
   const ocrLayoutColumnsByPage = new Map<number, number>();
   if (shouldRunOcr) {
-    const ocrResult = await recognizePdfWithLocalOcr(fileName, bytes);
+    const ocrResult = await recognizePdfWithLocalOcr(fileName, bytes, undefined, undefined, [...nativeRowsByPage.keys()]);
     ocrPageCount = ocrResult.pages.length;
     let inheritedColumnLayout: ReturnType<typeof getPdfOcrColumnLayout>;
+    const ocrContext = {};
     const ocrPages = [...ocrResult.pages].sort((a, b) => a.page_number - b.page_number);
     for (const page of ocrPages) {
-      if (page.page_number > pageCount) continue;
+      if (!nativeRowsByPage.has(page.page_number) ||
+          !hasOcrTransactions(page.blocks, page.text, ocrResult.renderDpi)) continue;
       const pageColumnLayout = getPdfOcrColumnLayout(page.blocks, ocrResult.renderDpi);
       if (pageColumnLayout && (!inheritedColumnLayout || pageColumnLayout.size > inheritedColumnLayout.size)) {
         inheritedColumnLayout = pageColumnLayout;
@@ -193,6 +200,7 @@ export async function importPbPdf(userId: string, accountId: string, fileName: s
         account.bankName,
         ocrResult.renderDpi,
         inheritedColumnLayout,
+        ocrContext,
       );
       ocrRowCount += ocrRows.length;
       ocrRowsByPage.set(page.page_number, ocrRows.length);
@@ -203,6 +211,7 @@ export async function importPbPdf(userId: string, accountId: string, fileName: s
   }
 
   const parsedRows = [...nativeRowsByPage.values()].flat();
+  reconcileDirections(parsedRows);
   const partialPages = [...nativeRowsByPage.entries()]
     .filter(([pageNumber, rows]) => (dateOccurrencesByPage.get(pageNumber) ?? 0) > rows.length)
     .map(([pageNumber]) => pageNumber);
@@ -219,6 +228,7 @@ export async function importPbPdf(userId: string, accountId: string, fileName: s
   const seen = new Set(existing.map(entry => makeDuplicateKey(entry)));
   const inserts: { data: PbEntryInput; duplicateKey: string }[] = [];
   for (const row of parsedRows) {
+    if (row.ambiguousAmount || !row.amount || row.missingBalance) continue;
     const data: PbEntryInput = {
       accountId,
       date: row.date,
